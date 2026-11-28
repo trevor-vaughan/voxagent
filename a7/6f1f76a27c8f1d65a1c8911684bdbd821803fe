@@ -1,0 +1,141 @@
+README.md
+  s_cb8bd9dd855dee::t_e2a9e3bacb7b76 50
+cmd/voxagent/main.go
+  s_61505c54136418::t_6cbd5fe96da3e3 80
+  s_cb8bd9dd855dee::t_4992e4650eccc2 110
+  s_cb8bd9dd855dee::t_15c31985a9b9f3 22,50-51,59,77-79,81-83,106
+docs/usage/extension-host.md
+  s_cb8bd9dd855dee::t_e2a9e3bacb7b76 23
+  s_cb8bd9dd855dee::t_3aeaba242c8bb2 24
+cmd/voxagent/agent.go
+  s_61505c54136418::t_6cbd5fe96da3e3 12,19,72-77,103-109,111-112,114-134,138,144,151,156-165,167-168,170-176,230,238-240,245
+  s_61505c54136418::t_fbacd452154a18 110,113,166,169
+  s_cb8bd9dd855dee::t_15c31985a9b9f3 26,32-33,69-71,78-80,146
+docs/maintainers/apply-spine.md
+  s_cb8bd9dd855dee::t_004fb6a878fd4b 220-222
+  s_cb8bd9dd855dee::t_e2a9e3bacb7b76 183
+  s_61505c54136418::t_99fff989f67460 225
+  s_61505c54136418::t_eede47aca3898a 223-224
+internal/puppetapi/client.go
+  s_61505c54136418::t_edf208f4ba5b10 13,62-63
+cmd/voxagent/canary_test.go
+  s_cb8bd9dd855dee::t_add7772e56ee41 304
+internal/agent/servers_test.go
+  s_61505c54136418::t_e589a881fd7c6e 188-190
+  s_61505c54136418::t_484ec622933808 14,209-257
+  s_61505c54136418::t_25da8205d79872 1-5,7-13,15-139,143-178,191-195,198-208
+  s_61505c54136418::t_bb3b0cfce58197 6,179-187
+  s_93dd3ced1f24a4::t_6ab657dea71d62 196-197
+  s_61505c54136418::t_e881fe21c21c5b 140-142
+cmd/voxagent/puppetconf.go
+  s_cb8bd9dd855dee::t_5f175d61828d86 95-99
+  s_61505c54136418::t_7aedbbca29c4be 27-28,40-42,50,55,65,78,84,100,105,107,110
+  s_cb8bd9dd855dee::t_304cabcd33e291 33-37
+  s_cb8bd9dd855dee::t_bafb08460a4c44 1-26,29-32,38-39,43-49,51-54,56-64,66-77,79-83,85-94,101-104,106,108-109,111
+internal/agent/run_test.go
+  s_61505c54136418::t_bb3b0cfce58197 539-558
+  s_61505c54136418::t_49c0239b4bad2a 507-513
+  s_61505c54136418::t_01f843baa4da06 506
+  s_61505c54136418::t_f374431e1f1825 40-41,466-505,514-538,559-621
+internal/agent/ssl.go
+  s_61505c54136418::t_5d1655d8e00352 58-59,63,73-80
+  s_61505c54136418::t_6acc033bbe0f68 199,202,208,230,289,293,307,444,451,477
+internal/agent/ssl_test.go
+  s_61505c54136418::t_4f4e50433ce945 436
+  s_61505c54136418::t_143d96168c7592 133-142,145-146,149,152,154-156,158,403-435,459
+  s_61505c54136418::t_a443bc670283f3 437-458
+  s_61505c54136418::t_c0062db02a7862 460
+cmd/voxagent/main_test.go
+  s_cb8bd9dd855dee::t_add7772e56ee41 50-53,57-60,78-87
+  s_cb8bd9dd855dee::t_efe8a0b558759b 88-89
+docs/usage/README.md
+  s_cb8bd9dd855dee::t_e2a9e3bacb7b76 12
+internal/agent/servers.go
+  s_61505c54136418::t_a53deea8a6ff3b 1-14,19-33,36-62,64
+  s_61505c54136418::t_8e543ce218922a 35
+  s_61505c54136418::t_bb3b0cfce58197 15-18,34,63
+tests/agent/run.sh
+  s_cb8bd9dd855dee::t_91bb3fccbf7232 17-18,280,284-287,295-299,315-316,318-320,323-324,326,328,330
+  s_61505c54136418::t_98b7c157d78a78 19-22,337-360
+  s_61505c54136418::t_9a66887a592b06 361
+  s_cb8bd9dd855dee::t_83637657b11006 279,281-283,288-294,300-314,317,321-322,325,327,329,331-335,362
+  s_cb8bd9dd855dee::t_69ca9c906cd91e 363
+  s_61505c54136418::t_8db1b4346c59b2 336
+internal/agent/run.go
+  s_61505c54136418::t_6acc033bbe0f68 32-37,47-49,62-65,67-69,113-116,120-129,219
+  s_61505c54136418::t_9b6a6e84110018 70-74,118-119
+  s_61505c54136418::t_bb3b0cfce58197 117
+cmd/voxagent/agent_test.go
+  s_61505c54136418::t_b02f2bcddbdcad 1187-1189,1194-1198,1201,1203-1205,1207-1210,1212-1217
+  s_61505c54136418::t_6436f83b708c7c 99-106,110,113,116-127,130-160,406,925-1072,1076-1087,1089-1091
+  s_61505c54136418::t_7aedbbca29c4be 1088
+  s_61505c54136418::t_9df4bb913a728c 214-215
+  s_61505c54136418::t_aa8b0cec46ac4a 1073-1075,1092-1186,1190-1193,1199-1200,1202,1206,1211,1218-1220
+  s_cb8bd9dd855dee::t_add7772e56ee41 313-315,329
+docs/usage/openvox-server.md
+  s_61505c54136418::t_eede47aca3898a 194
+  s_cb8bd9dd855dee::t_e2a9e3bacb7b76 66-67,193
+  s_cb8bd9dd855dee::t_004fb6a878fd4b 42-43
+  s_cb8bd9dd855dee::t_3aeaba242c8bb2 48
+internal/puppetapi/tls_test.go
+  s_93dd3ced1f24a4::t_6ab657dea71d62 698,701-722
+  s_93dd3ced1f24a4::t_c05804fef0667b 699-700
+  s_61505c54136418::t_cb8e6c68dc7b32 580-591,613,632-653
+  s_61505c54136418::t_ee3db71d2d4817 654
+  s_61505c54136418::t_40a0f88639fbbb 17,20,536-579,592-612,614-631,655-697,723-774
+docs/usage/puppet-conf.md
+  s_cb8bd9dd855dee::t_e2a9e3bacb7b76 1-16,22-23,26-27,32-59,66-75,142-160,163-169,174-182,184-196,199-204
+  s_cb8bd9dd855dee::t_3a19b87c73e1d3 18-21,29-31
+  s_61505c54136418::t_99fff989f67460 129-130
+  s_61505c54136418::t_fbacd452154a18 103-105,111-114,123-124
+  s_93dd3ced1f24a4::t_6ab657dea71d62 197-198
+  s_cb8bd9dd855dee::t_3aeaba242c8bb2 183
+  s_61505c54136418::t_eede47aca3898a 140
+  s_61505c54136418::t_9fbc2b19be6fc8 125
+  s_61505c54136418::t_0fa8d4983cf05f 60-65,76-102,106-110,115-122,126-128,131-139,141,161-162
+  s_cb8bd9dd855dee::t_23139d69e72baf 17,24-25,28,170-173
+internal/puppetapi/tls.go
+  s_61505c54136418::t_fbacd452154a18 145-146
+  s_61505c54136418::t_edf208f4ba5b10 104,142-144,147-178,180-184,188-189,192-193,195
+  s_61505c54136418::t_a171065a602d02 179,185-187,190-191,194
+  s_93dd3ced1f24a4::t_08b095247c1133 196
+cmd/voxagent/apply.go
+  s_61505c54136418::t_6cbd5fe96da3e3 38-39,243-245
+cmd/voxagent/puppetconf_test.go
+  s_cb8bd9dd855dee::t_03643d5e2d1708 1-7,9-126,128-145,147-167,169-181,183-192,194-294,296-305,351-547,549-567
+  s_61505c54136418::t_76e1c322f89687 127,146,168,295
+  s_cb8bd9dd855dee::t_5f175d61828d86 8,306-350,548
+  s_61505c54136418::t_7aedbbca29c4be 182,193
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "a76f1f76a27c8f1d65a1c8911684bdbd821803fe",
+  "prompts": {},
+  "sessions": {
+    "s_61505c54136418": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7e8bc047-3d7d-4dfe-804b-33ba348805dc",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "LLM (riotbox) <llm@riotbox>"
+    },
+    "s_93dd3ced1f24a4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ebe94bf9-495e-46ec-8a81-d9845f6ce5d7",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "LLM (riotbox) <llm@riotbox>"
+    },
+    "s_cb8bd9dd855dee": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "98ba0b42-5a8f-45fd-a95e-b8c0ecc9935e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "LLM (riotbox) <llm@riotbox>"
+    }
+  }
+}
