@@ -1,0 +1,24 @@
+internal/agent/servers_test.go
+  s_93dd3ced1f24a4::t_6ab657dea71d62 196-197
+internal/puppetapi/tls_test.go
+  s_93dd3ced1f24a4::t_6ab657dea71d62 698,701-722
+  s_93dd3ced1f24a4::t_c05804fef0667b 699-700
+docs/usage/puppet-conf.md
+  s_93dd3ced1f24a4::t_6ab657dea71d62 197-198
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "bc3bfe9682f9ff3c39dbd19bdbb32afb3c896fbb",
+  "prompts": {},
+  "sessions": {
+    "s_93dd3ced1f24a4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ebe94bf9-495e-46ec-8a81-d9845f6ce5d7",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "LLM (riotbox) <llm@riotbox>"
+    }
+  }
+}
