@@ -35,6 +35,8 @@ type applyOptions struct {
 	reportDir, ruby, libdir, vardir string
 	timeouts                        extension.Timeouts
 	certname                        string            // "" -> node.Certname()
+	serverUsed                      string            // "host:port" picked from server_list; "" leaves the report's server_used absent
+	noReport                        bool              // an agent run's `report = false`: write --report-dir, send nothing
 	transactionUUID                 string            // "" -> the one report.New generates
 	sources                         map[string]string // file.File.Sources: puppet: source -> local copy
 	runLogs                         []report.LogEntry // the agent's pre-apply logs, first in the report
@@ -238,6 +240,9 @@ func applyCatalog(raw []byte, o applyOptions) (report.Status, *report.Report) {
 	rep := report.New(certname, cat.Environment, o.noop)
 	rep.SetScrubber(sc.Scrub)
 	rep.CatalogUUID = cat.CatalogUUID
+	if o.serverUsed != "" {
+		rep.ServerUsed = &o.serverUsed
+	}
 	rep.ConfigurationVersion = cat.Version
 	if cat.CodeID != nil && *cat.CodeID != "" {
 		rep.CodeID = cat.CodeID

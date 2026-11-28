@@ -29,6 +29,12 @@ var environmentRe = regexp.MustCompile(`^[a-z0-9_]+$`)
 // Start, when set, is when the command began; it opens startup_time.
 // Decoded, which may be nil, receives the catalog as soon as it is decoded,
 // before any line or error can carry one of its values.
+//
+// A non-nil ServerList is searched by SelectServer before any request (a
+// port 0 entry gets SSL.Port); the entry chosen replaces SSL.Server and
+// SSL.Port, and SSL.CA and Report, when zero, follow it. ServerListValue is
+// the raw setting, named when no entry answers. Without ServerList a zero
+// Report means SSL.Server:SSL.Port.
 type RunConfig struct {
 	SSL                                    SSLConfig
 	Environment                            string
@@ -38,6 +44,9 @@ type RunConfig struct {
 	Log                                    LogFunc
 	Start                                  time.Time
 	Decoded                                func(*catalog.Catalog)
+	ServerList                             []Endpoint
+	ServerListValue                        string
+	Report                                 Endpoint
 }
 
 // Phase is one step of the run Puppet's agent times and reports under Name
@@ -50,15 +59,19 @@ type Phase struct {
 // Prepared is a run ready to apply. Catalog is the catalog response's exact
 // bytes; Environment is the one pluginsync and the catalog request used;
 // Sources maps each puppet: source to its local copy, for file.File.Sources.
-// Phases are the steps timed so far, in Puppet's order. Close removes the
-// local copies.
+// Phases are the steps timed so far, in Puppet's order. ReportClient is
+// Client pointed at the report endpoint. ServerUsed is "host:port" when the
+// server came from ServerList, else "" (report.rb's server_used). Close
+// removes the local copies.
 type Prepared struct {
-	Client      *puppetapi.Client
-	Environment string
-	Catalog     []byte
-	Sources     map[string]string
-	Phases      []Phase
-	sourcesDir  string
+	Client       *puppetapi.Client
+	ReportClient *puppetapi.Client
+	ServerUsed   string
+	Environment  string
+	Catalog      []byte
+	Sources      map[string]string
+	Phases       []Phase
+	sourcesDir   string
 }
 
 // Close removes the run's sources directory.
@@ -96,6 +109,23 @@ func Prepare(ctx context.Context, c RunConfig) (*Prepared, error) {
 	}
 	if !environmentRe.MatchString(c.Environment) {
 		return nil, fmt.Errorf("environment %q must match %s", c.Environment, environmentRe)
+	}
+	var serverUsed string
+	if c.ServerList != nil {
+		sel, err := SelectServer(ctx, c.ServerList, c.SSL.Port, c.SSL.SSLDir, c.SSL.Timeout, log)
+		if err != nil {
+			if !errors.Is(err, errNoServer) {
+				return nil, err
+			}
+			return nil, fmt.Errorf("could not select a functional puppet server from server_list: '%s'", c.ServerListValue)
+		}
+		c.SSL.Server, c.SSL.Port = sel.Host, sel.Port
+		serverUsed = fmt.Sprintf("%s:%d", sel.Host, sel.Port)
+		plog("debug", "Selected puppet server from the `server_list` setting: "+serverUsed)
+	}
+	report := c.Report
+	if report == (Endpoint{}) {
+		report = Endpoint{Host: c.SSL.Server, Port: c.SSL.Port}
 	}
 	client, err := Bootstrap(ctx, c.SSL)
 	if err != nil {
@@ -186,7 +216,7 @@ func Prepare(ctx context.Context, c RunConfig) (*Prepared, error) {
 	if err != nil {
 		return nil, errors.Join(err, os.RemoveAll(dir))
 	}
-	return &Prepared{Client: client, Environment: env, Catalog: raw, Sources: sources, Phases: phases, sourcesDir: dir}, nil
+	return &Prepared{Client: client, ReportClient: client.At(report.Host, report.Port), ServerUsed: serverUsed, Environment: env, Catalog: raw, Sources: sources, Phases: phases, sourcesDir: dir}, nil
 }
 
 // ensureTrustedDir makes dir exist as a directory in a trusted location: an

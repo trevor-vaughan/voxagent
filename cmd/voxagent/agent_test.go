@@ -96,18 +96,68 @@ func newFakeServer(t *testing.T, target string) *fakeServer {
 		t.Fatal(err)
 	}
 
+	f.startTLS(srvCert, srvKey)
+	return f
+}
+
+// startTLS serves f on 127.0.0.1 with the given server certificate and
+// records the port.
+func (f *fakeServer) startTLS(srvCert *x509.Certificate, srvKey *ecdsa.PrivateKey) {
+	f.t.Helper()
 	s := httptest.NewUnstartedServer(http.HandlerFunc(f.serve))
 	s.TLS = &tls.Config{Certificates: []tls.Certificate{{Certificate: [][]byte{srvCert.Raw}, PrivateKey: srvKey}}}
 	s.StartTLS()
-	t.Cleanup(s.Close)
+	f.t.Cleanup(s.Close)
 	u, err := url.Parse(s.URL)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	if f.port, err = strconv.Atoi(u.Port()); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
+// newPeerServer is a second server that shares f's CA and catalog and records
+// its own requests. serial starts apart from f's so certificates the two issue
+// never collide.
+func newPeerServer(t *testing.T, f *fakeServer) *fakeServer {
+	t.Helper()
+	p := &fakeServer{t: t, caKey: f.caKey, ca: f.ca, catalog: f.catalog, serial: f.serial + 1000}
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f.port, err = strconv.Atoi(u.Port()); err != nil {
+	cert := p.issue(&x509.Certificate{
+		Subject: pkix.Name{CommonName: "puppet"}, IPAddresses: []net.IP{net.ParseIP("127.0.0.1")},
+		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+	}, &key.PublicKey)
+	p.startTLS(cert, key)
+	return p
+}
+
+// deadPort is a loopback port nothing listens on.
+func deadPort(t *testing.T) int {
+	t.Helper()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
 		t.Fatal(err)
 	}
-	return f
+	defer l.Close()
+	return l.Addr().(*net.TCPAddr).Port
+}
+
+// serverlessArgs is args without --server and --serverport, so a puppet.conf
+// server_list is not disabled by D-110.
+func serverlessArgs(args []string) []string {
+	var out []string
+	for i := 0; i < len(args); i++ {
+		if args[i] == "--server" || args[i] == "--serverport" {
+			i++
+			continue
+		}
+		out = append(out, args[i])
+	}
+	return out
 }
 
 // issue signs tmpl with the CA key, self-signed while there is no CA yet.
@@ -161,6 +211,8 @@ func (f *fakeServer) serve(w http.ResponseWriter, r *http.Request) {
 	content := "served\n"
 	sum := sha256.Sum256([]byte(content))
 	switch p := r.URL.Path; {
+	case p == "/status/v1/simple/server":
+		w.Write([]byte("running"))
 	case p == "/puppet-ca/v1/certificate/ca":
 		w.Write(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: f.ca.Raw}))
 	case p == "/puppet-ca/v1/certificate_revocation_list/ca":
@@ -258,8 +310,9 @@ func agentScratch(t *testing.T) string {
 	return d
 }
 
-// agentArgs points every directory and the facter binary into base and the
-// server flags at f.
+// agentArgs points every directory and the facter binary into base, the
+// server flags at f, and --config at an absent file, so no host puppet.conf
+// is read. A later --config overrides it.
 func agentArgs(t *testing.T, base string, f *fakeServer) []string {
 	t.Helper()
 	vardir := filepath.Join(base, "cache")
@@ -273,7 +326,7 @@ func agentArgs(t *testing.T, base string, f *fakeServer) []string {
 	if err := os.Chmod(facter, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	return []string{"agent",
+	return []string{"agent", "--config", filepath.Join(base, "absent.conf"),
 		"--server", "127.0.0.1", "--serverport", strconv.Itoa(f.port), "--certname", agentCertname,
 		"--ssldir", filepath.Join(base, "ssl"), "--vardir", vardir,
 		"--libdir", filepath.Join(vardir, "lib"), "--pluginfactdest", filepath.Join(vardir, "facts.d"),
@@ -350,7 +403,7 @@ func TestAgentFirstRunAppliesAndReports(t *testing.T) {
 		}
 	}
 	// configurer.rb:336 sets server_used only when it picked a server from
-	// server_list, which voxagent does not implement.
+	// server_list; this run has none.
 	if v, present := rep["server_used"]; present {
 		t.Errorf("report server_used = %v, want absent as in Ruby without server_list", v)
 	}
@@ -867,5 +920,301 @@ func TestAgentDebugShowsDebugLinesOnce(t *testing.T) {
 	}
 	if debug != 1 {
 		t.Errorf("report holds %d run-start debug lines, want 1:\n%s", debug, strings.Join(reportLogs(t, rep), "\n"))
+	}
+}
+
+// agentWithConf runs the agent against args with a puppet.conf holding body.
+func agentWithConf(t *testing.T, bin, base, body string, args []string, extra ...string) (stderr string, code int) {
+	t.Helper()
+	c := writeConf(t, filepath.Join(base, "puppet.conf"), body)
+	_, stderr, code = run(t, bin, append(append(args, "--config", c, "--detailed-exitcodes"), extra...)...)
+	return stderr, code
+}
+
+func reportOn(t *testing.T, f *fakeServer) map[string]any {
+	t.Helper()
+	f.mu.Lock()
+	body := f.report
+	f.mu.Unlock()
+	var rep map[string]any
+	if err := json.Unmarshal(body, &rep); err != nil {
+		t.Fatalf("no report reached the server: %v", err)
+	}
+	return rep
+}
+
+func TestAgentServerListFailover(t *testing.T) {
+	bin := buildBinary(t)
+	for _, tc := range []struct{ name, extra string }{
+		{"list alone", ""},
+		// A server in the file must not matter: the list picks the server (Review Focus 1).
+		{"beats server in file", "server = nohost.invalid\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			base := agentScratch(t)
+			f := newFakeServer(t, filepath.Join(base, "managed.txt"))
+			dead := deadPort(t)
+			list := fmt.Sprintf("127.0.0.1:%d,127.0.0.1:%d", dead, f.port)
+			stderr, code := agentWithConf(t, bin, base, "[agent]\nserver_list = "+list+"\n"+tc.extra, serverlessArgs(agentArgs(t, base, f)))
+			if code != 2 {
+				t.Fatalf("exit = %d, want 2\n%s", code, stderr)
+			}
+			if n := strings.Count(stderr, "trying the next server"); n != 1 ||
+				!strings.Contains(stderr, fmt.Sprintf("voxagent: server_list: 127.0.0.1:%d is unavailable: ", dead)) {
+				t.Errorf("want one failover line for port %d:\n%s", dead, stderr)
+			}
+			if got, want := reportOn(t, f)["server_used"], fmt.Sprintf("127.0.0.1:%d", f.port); got != want {
+				t.Errorf("server_used = %v, want %q", got, want)
+			}
+		})
+	}
+}
+
+func TestAgentServerListAllDownRefuses(t *testing.T) {
+	bin := buildBinary(t)
+	base := agentScratch(t)
+	target := filepath.Join(base, "managed.txt")
+	f := newFakeServer(t, target)
+	list := fmt.Sprintf("127.0.0.1:%d,127.0.0.1:%d", deadPort(t), deadPort(t))
+	stderr, code := agentWithConf(t, bin, base, "[agent]\nserver_list = "+list+"\n", serverlessArgs(agentArgs(t, base, f)))
+	if code != 1 {
+		t.Fatalf("exit = %d, want 1\n%s", code, stderr)
+	}
+	want := "voxagent: could not select a functional puppet server from server_list: '" + list + "'"
+	if !strings.Contains(stderr, want) {
+		t.Errorf("stderr lacks %q:\n%s", want, stderr)
+	}
+	if _, err := os.Lstat(target); err == nil {
+		t.Error("the catalog was applied")
+	}
+	if got := f.seen(); len(got) != 0 {
+		t.Errorf("server saw %v, want nothing", got)
+	}
+}
+
+func TestAgentServerFlagDisablesServerList(t *testing.T) {
+	bin := buildBinary(t)
+	base := agentScratch(t)
+	f := newFakeServer(t, filepath.Join(base, "managed.txt"))
+	list := fmt.Sprintf("127.0.0.1:%d", deadPort(t))
+	stderr, code := agentWithConf(t, bin, base, "[agent]\nserver_list = "+list+"\n", agentArgs(t, base, f))
+	if code != 2 {
+		t.Fatalf("exit = %d, want 2\n%s", code, stderr)
+	}
+	want := "voxagent: puppet.conf: ignoring server_list ([agent], line 2); --server or --serverport was given\n"
+	if !strings.Contains(stderr, want) {
+		t.Errorf("stderr lacks %q:\n%s", want, stderr)
+	}
+	if v, present := reportOn(t, f)["server_used"]; present {
+		t.Errorf("server_used = %v, want absent", v)
+	}
+}
+
+func TestAgentRoutesCAAndReport(t *testing.T) {
+	bin := buildBinary(t)
+	base := agentScratch(t)
+	main := newFakeServer(t, filepath.Join(base, "managed.txt"))
+	ca, rep := newPeerServer(t, main), newPeerServer(t, main)
+	conf := fmt.Sprintf("[agent]\nca_server = 127.0.0.1\nca_port = %d\nreport_server = 127.0.0.1\nreport_port = %d\n", ca.port, rep.port)
+	stderr, code := agentWithConf(t, bin, base, conf, agentArgs(t, base, main))
+	if code != 2 {
+		t.Fatalf("exit = %d, want 2\n%s", code, stderr)
+	}
+	for _, r := range ca.seen() {
+		if !strings.Contains(r, " /puppet-ca/") {
+			t.Errorf("ca server saw %q", r)
+		}
+	}
+	if len(ca.seen()) == 0 {
+		t.Error("ca server saw no request")
+	}
+	if got, want := rep.seen(), []string{"PUT /puppet/v3/report/" + agentCertname}; !slices.Equal(got, want) {
+		t.Errorf("report server saw %v, want %v", got, want)
+	}
+	for _, r := range main.seen() {
+		if strings.Contains(r, "/puppet-ca/") || strings.Contains(r, "/report/") {
+			t.Errorf("main server saw %q", r)
+		}
+	}
+}
+
+// ca_server = $server is "set in puppet.conf" even though it names the server,
+// so it pins the CA under a server_list (Review Focus 2).
+func TestAgentCAServerPinnedUnderServerList(t *testing.T) {
+	bin := buildBinary(t)
+	base := agentScratch(t)
+	main := newFakeServer(t, filepath.Join(base, "managed.txt"))
+	ca := newPeerServer(t, main)
+	conf := fmt.Sprintf("[agent]\nserver_list = 127.0.0.1:%d\nserver = 127.0.0.1\nca_server = $server\nca_port = %d\n", main.port, ca.port)
+	stderr, code := agentWithConf(t, bin, base, conf, serverlessArgs(agentArgs(t, base, main)))
+	if code != 2 {
+		t.Fatalf("exit = %d, want 2\n%s", code, stderr)
+	}
+	if len(ca.seen()) == 0 {
+		t.Error("ca server saw no request")
+	}
+	for _, r := range main.seen() {
+		if strings.Contains(r, "/puppet-ca/") {
+			t.Errorf("main server saw CA request %q", r)
+		}
+	}
+}
+
+// With a list active and no ca_server in the file, ca_port is not consulted (L6).
+func TestAgentCAFollowsSelectedServer(t *testing.T) {
+	bin := buildBinary(t)
+	base := agentScratch(t)
+	f := newFakeServer(t, filepath.Join(base, "managed.txt"))
+	conf := fmt.Sprintf("[agent]\nserver_list = 127.0.0.1:%d\nca_port = 1\n", f.port)
+	stderr, code := agentWithConf(t, bin, base, conf, serverlessArgs(agentArgs(t, base, f)))
+	if code != 2 {
+		t.Fatalf("exit = %d, want 2\n%s", code, stderr)
+	}
+	if !slices.Contains(f.seen(), "GET /puppet-ca/v1/certificate/ca") {
+		t.Errorf("selected server saw %v, want the CA bundle request", f.seen())
+	}
+}
+
+func TestAgentReportFalse(t *testing.T) {
+	bin := buildBinary(t)
+	base := agentScratch(t)
+	f := newFakeServer(t, filepath.Join(base, "managed.txt"))
+	dir := filepath.Join(base, "reports")
+	stderr, code := agentWithConf(t, bin, base, "[agent]\nreport = false\n", agentArgs(t, base, f), "--report-dir", dir)
+	if code != 2 {
+		t.Fatalf("exit = %d, want 2\n%s", code, stderr)
+	}
+	for _, r := range f.seen() {
+		if strings.Contains(r, "/report/") {
+			t.Errorf("server saw %q", r)
+		}
+	}
+	files, err := filepath.Glob(filepath.Join(dir, "*"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no report file in %s (err %v)", dir, err)
+	}
+	body, err := os.ReadFile(files[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rep map[string]any
+	if err := json.Unmarshal(body, &rep); err != nil {
+		t.Fatalf("report file is not JSON: %v", err)
+	}
+	if rep["host"] != agentCertname || rep["status"] != "changed" {
+		t.Errorf("report host = %v, status = %v; want %s, changed", rep["host"], rep["status"], agentCertname)
+	}
+}
+
+// report = false sends nothing, so a report_server that cannot be reached is
+// never contacted and its name stays out of the output.
+func TestAgentReportFalseIgnoresReportServer(t *testing.T) {
+	bin := buildBinary(t)
+	base := agentScratch(t)
+	f := newFakeServer(t, filepath.Join(base, "managed.txt"))
+	stderr, code := agentWithConf(t, bin, base, "[agent]\nreport = false\nreport_server = nohost.invalid\n", agentArgs(t, base, f), "--report-dir", filepath.Join(base, "reports"))
+	if code != 2 {
+		t.Fatalf("exit = %d, want 2\n%s", code, stderr)
+	}
+	if strings.Contains(stderr, "nohost") {
+		t.Errorf("stderr names the report server:\n%s", stderr)
+	}
+}
+
+// Ports given without servers: ca_port and report_port alone move the CA and
+// report requests off the main server.
+func TestAgentCAPortAndReportPortWithoutServers(t *testing.T) {
+	bin := buildBinary(t)
+	base := agentScratch(t)
+	main := newFakeServer(t, filepath.Join(base, "managed.txt"))
+	ca, rep := newPeerServer(t, main), newPeerServer(t, main)
+	conf := fmt.Sprintf("[agent]\nca_port = %d\nreport_port = %d\n", ca.port, rep.port)
+	stderr, code := agentWithConf(t, bin, base, conf, agentArgs(t, base, main))
+	if code != 2 {
+		t.Fatalf("exit = %d, want 2\n%s", code, stderr)
+	}
+	if len(ca.seen()) == 0 {
+		t.Error("ca_port server saw no request")
+	}
+	for _, r := range ca.seen() {
+		if !strings.Contains(r, " /puppet-ca/") {
+			t.Errorf("ca_port server saw %q", r)
+		}
+	}
+	if got, want := rep.seen(), []string{"PUT /puppet/v3/report/" + agentCertname}; !slices.Equal(got, want) {
+		t.Errorf("report_port server saw %v, want %v", got, want)
+	}
+	for _, r := range main.seen() {
+		if strings.Contains(r, "/puppet-ca/") || strings.Contains(r, "/report/") {
+			t.Errorf("main server saw %q", r)
+		}
+	}
+}
+
+// report_server pins the report endpoint under a server_list; the catalog and
+// the CA still follow the selected server.
+func TestAgentReportServerUnderServerList(t *testing.T) {
+	bin := buildBinary(t)
+	base := agentScratch(t)
+	main := newFakeServer(t, filepath.Join(base, "managed.txt"))
+	peer := newPeerServer(t, main)
+	conf := fmt.Sprintf("[agent]\nserver_list = 127.0.0.1:%d\nreport_server = 127.0.0.1\nreport_port = %d\n", main.port, peer.port)
+	stderr, code := agentWithConf(t, bin, base, conf, serverlessArgs(agentArgs(t, base, main)))
+	if code != 2 {
+		t.Fatalf("exit = %d, want 2\n%s", code, stderr)
+	}
+	if got, want := peer.seen(), []string{"PUT /puppet/v3/report/" + agentCertname}; !slices.Equal(got, want) {
+		t.Errorf("report server saw %v, want %v", got, want)
+	}
+	seen := main.seen()
+	if !slices.Contains(seen, "POST /puppet/v3/catalog/"+agentCertname) {
+		t.Errorf("main server saw %v, want the catalog request", seen)
+	}
+	for _, r := range seen {
+		if strings.Contains(r, "/report/") {
+			t.Errorf("main server saw %q", r)
+		}
+	}
+	if got, want := reportOn(t, peer)["server_used"], fmt.Sprintf("127.0.0.1:%d", main.port); got != want {
+		t.Errorf("server_used = %v, want %q", got, want)
+	}
+}
+
+// D-110 per flag: --server alone, or --serverport alone, ignores server_list.
+// puppet.conf supplies the other half of the address.
+func TestAgentEitherServerFlagDisablesServerList(t *testing.T) {
+	bin := buildBinary(t)
+	for _, tc := range []struct{ name, dropped, confKey string }{
+		{"--server only", "--serverport", "serverport"},
+		{"--serverport only", "--server", "server"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			base := agentScratch(t)
+			f := newFakeServer(t, filepath.Join(base, "managed.txt"))
+			var args []string
+			all := agentArgs(t, base, f)
+			for i := 0; i < len(all); i++ {
+				if all[i] == tc.dropped {
+					i++ // the flag and its value
+					continue
+				}
+				args = append(args, all[i])
+			}
+			value := "127.0.0.1"
+			if tc.confKey == "serverport" {
+				value = strconv.Itoa(f.port)
+			}
+			conf := fmt.Sprintf("[agent]\nserver_list = 127.0.0.1:%d\n%s = %s\n", deadPort(t), tc.confKey, value)
+			stderr, code := agentWithConf(t, bin, base, conf, args)
+			if code != 2 {
+				t.Fatalf("exit = %d, want 2\n%s", code, stderr)
+			}
+			if want := "ignoring server_list ([agent], line 2); --server or --serverport was given"; !strings.Contains(stderr, want) {
+				t.Errorf("stderr lacks %q:\n%s", want, stderr)
+			}
+			if v, present := reportOn(t, f)["server_used"]; present {
+				t.Errorf("server_used = %v, want absent", v)
+			}
+		})
 	}
 }

@@ -10,6 +10,7 @@ package puppetapi
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -58,6 +59,8 @@ const checksumTypes = "sha256.sha384.sha512.sha224.md5"
 type Client struct {
 	base string // https://<server>:<port>
 	hc   *http.Client
+	tc   *tls.Config // what hc's transport was built from, kept for At
+	opts []Option
 }
 
 // HTTPError is a response with a status the endpoint does not accept. Message

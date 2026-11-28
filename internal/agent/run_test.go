@@ -37,6 +37,8 @@ func (s *runServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.order = append(s.order, r.Method+" "+r.URL.Path)
 	s.mu.Unlock()
 	switch {
+	case strings.HasPrefix(r.URL.Path, "/status/v1/simple/"):
+		w.Write([]byte("running"))
 	case r.URL.Path == "/puppet/v3/node/"+testCertname:
 		if s.hang {
 			<-r.Context().Done()
@@ -459,5 +461,161 @@ func TestPrepareTimesOutASilentServer(t *testing.T) {
 	}
 	if d := time.Since(start); d > 5*time.Second {
 		t.Errorf("Prepare took %s", d)
+	}
+}
+
+func TestPrepareSelectsFromServerList(t *testing.T) {
+	f := newRunFixture(t)
+	f.cfg.SSL.Port = 1
+	f.cfg.ServerList = []Endpoint{ep(deadPort(t)), ep(f.ca.port)}
+	var got []string
+	f.cfg.Log = func(level, message string) { got = append(got, level+": "+message) }
+	p, err := Prepare(context.Background(), f.cfg)
+	if err != nil {
+		t.Fatalf("Prepare: %v\nlog:\n%s", err, f.log)
+	}
+	defer p.Close()
+	port := strconv.Itoa(f.ca.port)
+	if p.ServerUsed != "127.0.0.1:"+port {
+		t.Errorf("ServerUsed = %q, want 127.0.0.1:%s", p.ServerUsed, port)
+	}
+	for _, want := range []string{
+		"debug: Selected puppet server from the `server_list` setting: 127.0.0.1:" + port,
+		"notice: Requesting catalog from 127.0.0.1:" + port + " (127.0.0.1)",
+	} {
+		if !slices.Contains(got, want) {
+			t.Errorf("logs lack %q:\n%s", want, strings.Join(got, "\n"))
+		}
+	}
+	for _, want := range []string{"POST /puppet/v3/catalog/" + testCertname, "GET /puppet/v3/file_content/modules/m/x"} {
+		if !slices.Contains(f.srv.requests(), want) {
+			t.Errorf("fixture server did not see %q: %v", want, f.srv.requests())
+		}
+	}
+	if !strings.Contains(f.log.String(), "is unavailable: ") {
+		t.Errorf("log lacks the dead entry's warning:\n%s", f.log)
+	}
+}
+
+func TestPrepareServerListAllDownSendsNothing(t *testing.T) {
+	f := newRunFixture(t)
+	bad := func(w http.ResponseWriter, r *http.Request) { http.Error(w, "down", 500) }
+	s1, s2 := statusServer(t, bad), statusServer(t, bad)
+	f.cfg.ServerList = []Endpoint{ep(s1.port), ep(s2.port)}
+	f.cfg.ServerListValue = "a,b"
+	f.cfg.SSL.CA = Endpoint{Host: "127.0.0.1", Port: f.ca.port}
+	// Stale CA files make a Bootstrap that ran before selection ask the CA.
+	stale := time.Now().Add(-25 * time.Hour)
+	for _, name := range []string{"certs/ca.pem", "crl.pem"} {
+		if err := os.Chtimes(filepath.Join(f.cfg.SSL.SSLDir, name), stale, stale); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p, err := Prepare(context.Background(), f.cfg)
+	if err == nil {
+		p.Close()
+		t.Fatal("want an error when no server_list entry answers")
+	}
+	if want := "could not select a functional puppet server from server_list: 'a,b'"; err.Error() != want {
+		t.Errorf("err = %q, want %q", err, want)
+	}
+	for name, got := range map[string][]string{"fixture CA": f.ca.seen(), "fixture server": f.srv.requests()} {
+		if len(got) != 0 {
+			t.Errorf("%s saw %v, want nothing", name, got)
+		}
+	}
+	for _, s := range []*fakeCA{s1, s2} {
+		for _, r := range s.seen() {
+			if !strings.Contains(r, "/status/v1/simple/") {
+				t.Errorf("a listed server saw %q, want only status probes", r)
+			}
+		}
+	}
+	if es := f.vardirEntries(t); len(es) != 0 {
+		t.Errorf("vardir holds %v, want nothing", es)
+	}
+}
+
+// A ca.pem that cannot be trusted is not "every server is down": the error
+// names the file and no refusal text hides it.
+func TestPrepareServerListUntrustedCAIsReportedAsIs(t *testing.T) {
+	f := newRunFixture(t)
+	f.cfg.ServerList = []Endpoint{ep(f.ca.port)}
+	f.cfg.ServerListValue = "a"
+	ca := filepath.Join(f.cfg.SSL.SSLDir, "certs", "ca.pem")
+	if err := os.Chmod(ca, 0o664); err != nil {
+		t.Fatal(err)
+	}
+	p, err := Prepare(context.Background(), f.cfg)
+	if err == nil {
+		p.Close()
+		t.Fatal("want an error")
+	}
+	if !strings.Contains(err.Error(), ca) || strings.Contains(err.Error(), "could not select") {
+		t.Errorf("err = %q, want it to name %s and not the server_list refusal", err, ca)
+	}
+}
+
+func TestPrepareReportEndpoint(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		serverList bool
+	}{{"server_list", true}, {"server and port", false}} {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, explicit := range []bool{true, false} {
+				f := newRunFixture(t)
+				if tc.serverList {
+					f.cfg.SSL.Port = 1
+					f.cfg.ServerList = []Endpoint{ep(f.ca.port)}
+				}
+				var mu sync.Mutex
+				var other []string
+				if explicit {
+					port := f.ca.listen(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+						mu.Lock()
+						other = append(other, r.Method+" "+r.URL.Path)
+						mu.Unlock()
+					}))
+					f.cfg.Report = ep(port)
+				}
+				p, err := Prepare(context.Background(), f.cfg)
+				if err != nil {
+					t.Fatal(err)
+				}
+				// The fixture's server has no report endpoint, so the PUT may fail;
+				// only where it lands matters.
+				_ = p.ReportClient.Report(context.Background(), testCertname, "production", []byte("{}"))
+				p.Close()
+				want := "PUT /puppet/v3/report/" + testCertname
+				mu.Lock()
+				if explicit != slices.Contains(other, want) {
+					t.Errorf("explicit=%v: report endpoint saw %v", explicit, other)
+				}
+				mu.Unlock()
+				if explicit == slices.Contains(f.srv.requests(), want) {
+					t.Errorf("explicit=%v: selected server saw %v", explicit, f.srv.requests())
+				}
+			}
+		})
+	}
+}
+
+func TestSourcesHostIsSelectedServer(t *testing.T) {
+	for _, tc := range []struct {
+		host    string
+		wantErr bool
+	}{{"127.0.0.1", false}, {"puppet", true}} {
+		f := newRunFixture(t)
+		f.cfg.SSL.Server = "unused.example"
+		f.cfg.SSL.Port = 1
+		f.cfg.ServerList = []Endpoint{ep(f.ca.port)}
+		f.srv.catalog = bytes.ReplaceAll(f.srv.catalog, []byte("puppet:///"), []byte("puppet://"+tc.host+"/"))
+		p, err := Prepare(context.Background(), f.cfg)
+		if err == nil {
+			p.Close()
+		}
+		if (err != nil) != tc.wantErr {
+			t.Errorf("host %q: err = %v, want error %v", tc.host, err, tc.wantErr)
+		}
 	}
 }

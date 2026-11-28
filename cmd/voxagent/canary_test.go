@@ -301,7 +301,7 @@ func runCanary(t *testing.T, bin, typ, param, runLibdir, measured string, mode [
 	}
 	cat := writeCatalog(t, dir, resources)
 	reports := filepath.Join(dir, "reports")
-	args := append([]string{"apply", "--catalog", cat, "--report-dir", reports, "--vardir", filepath.Join(dir, "vardir")}, mode...)
+	args := append([]string{"apply", "--config", filepath.Join(dir, "absent.conf"), "--catalog", cat, "--report-dir", reports, "--vardir", filepath.Join(dir, "vardir")}, mode...)
 	if runLibdir != "" {
 		args = append(args, "--libdir", runLibdir)
 	} else {

@@ -19,7 +19,7 @@ import (
 	"github.com/voxagent/voxagent/internal/runlog"
 )
 
-const usage = "usage: voxagent apply --catalog <file> [--detailed-exitcodes] [--verbose] [--debug] [--noop] [--report-dir <dir>] [--ruby <path>] [--libdir <dir>] [--vardir <dir>] [--no-ruby] [--extension-timeout <d>] [--extension-evaluate-timeout <d>]"
+const usage = "usage: voxagent apply --catalog <file> [--confdir <dir>] [--config <file>] [--detailed-exitcodes] [--verbose] [--debug] [--noop] [--report-dir <dir>] [--ruby <path>] [--libdir <dir>] [--vardir <dir>] [--no-ruby] [--extension-timeout <d>] [--extension-evaluate-timeout <d>]"
 
 func main() {
 	if len(os.Args) >= 2 {
@@ -47,6 +47,8 @@ func main() {
 func applyCommand(args []string) int {
 	fs := flag.NewFlagSet("apply", flag.ContinueOnError)
 	catalogPath := fs.String("catalog", "", "path to a catalog JSON file")
+	confdir := fs.String("confdir", "", confdirHelp)
+	config := fs.String("config", "", configHelp)
 	detailed := fs.Bool("detailed-exitcodes", false, "use Puppet's exit bitmask")
 	verbose := fs.Bool("verbose", false, "also log info-level messages, to the console and the report")
 	debug := fs.Bool("debug", false, "also log debug-level messages: all of them to the console, those within 16 MiB to the report; implies --verbose")
@@ -54,7 +56,7 @@ func applyCommand(args []string) int {
 	reportDir := fs.String("report-dir", "", "directory to write the run report into")
 	ruby := fs.String("ruby", "/opt/puppetlabs/puppet/bin/ruby", "Ruby interpreter for the extension host")
 	libdir := fs.String("libdir", "/opt/puppetlabs/puppet/cache/lib", "plugin directory the extension host loads types from")
-	vardir := fs.String("vardir", "/opt/puppetlabs/puppet/cache", "Puppet's vardir, shared with the extension host; backup => 'puppet' writes the clientbucket under it. The default is root's; a non-root run that backs up to 'puppet' (every concat File) needs a writable one")
+	vardir := fs.String("vardir", "/opt/puppetlabs/puppet/cache", "Puppet's vardir, shared with the extension host; backup => 'puppet' writes the clientbucket under it")
 	noRuby := fs.Bool("no-ruby", false, "refuse catalogs that need the extension host")
 	extTimeout := fs.Duration("extension-timeout", 5*time.Minute, "time limit for each extension host request other than evaluate")
 	extEvalTimeout := fs.Duration("extension-evaluate-timeout", time.Hour, "time limit for each extension host evaluate request")
@@ -70,6 +72,13 @@ func applyCommand(args []string) int {
 		fmt.Fprintf(os.Stderr, "voxagent: unexpected argument %q; no flag after it was parsed\n",
 			fs.Arg(0))
 		fmt.Fprintln(os.Stderr, usage)
+		return finish(report.Status{CouldNotRun: true}, *detailed)
+	}
+	level := logLevel(*verbose, *debug)
+	console := &puppetConsole{level: level, stdout: os.Stdout, stderr: os.Stderr}
+	logger := runlog.New(level, console.record, console.print)
+	if _, err := applyPuppetConf(fs, "user", *confdir, *config, applySettings, func(m string) { logger.Log("debug", "voxagent", m) }); err != nil {
+		fmt.Fprintf(os.Stderr, "voxagent: puppet.conf: %v\n", err)
 		return finish(report.Status{CouldNotRun: true}, *detailed)
 	}
 	if *catalogPath == "" {
@@ -93,14 +102,12 @@ func applyCommand(args []string) int {
 		fmt.Fprintf(os.Stderr, "voxagent: cannot read catalog: %v\n", err)
 		return finish(report.Status{CouldNotRun: true}, *detailed)
 	}
-	level := logLevel(*verbose, *debug)
-	console := &puppetConsole{level: level, stdout: os.Stdout, stderr: os.Stderr}
 	st, _ := applyCatalog(raw, applyOptions{
-		command: "apply", level: level, logger: runlog.New(level, console.record, console.print),
+		command: "apply", level: level, logger: logger,
 		noop: *noop, noRuby: *noRuby,
 		reportDir: *reportDir, ruby: *ruby, libdir: *libdir, vardir: *vardir,
 		timeouts: extension.Timeouts{Evaluate: *extEvalTimeout, Other: *extTimeout},
-		console:  console,
+		console:  console, runLogs: console.entries, // puppet.conf's debug lines
 	})
 	return finish(st, *detailed)
 }

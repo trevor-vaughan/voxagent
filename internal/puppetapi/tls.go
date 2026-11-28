@@ -101,7 +101,7 @@ func New(server string, port int, caPEM, crlPEM []byte, cert *tls.Certificate, o
 			return nil
 		}
 	}
-	return &Client{base: baseURL(server, port), hc: newHTTPClient(tc, opts)}, nil
+	return &Client{base: baseURL(server, port), hc: newHTTPClient(tc, opts), tc: tc, opts: opts}, nil
 }
 
 // Option configures the HTTP client New or FetchCA builds.
@@ -137,6 +137,61 @@ func FetchCA(ctx context.Context, server string, port int, opts ...Option) (pem 
 		return nil, errors.New("puppetapi: GET /puppet-ca/v1/certificate/ca: HTTP 304 to an unconditional request")
 	}
 	return b, nil
+}
+
+// At returns a client with c's TLS material, revocation check and options that
+// talks to server:port and verifies that the server's certificate names server.
+// It is how the node reaches a report server other than the one c was built for.
+// c is unchanged and the two share no connections. c must come from New:
+// Probe and FetchCA clients have no TLS material to clone.
+func (c *Client) At(server string, port int) *Client {
+	tc := c.tc.Clone()
+	tc.ServerName = server
+	return &Client{base: baseURL(server, port), hc: newHTTPClient(tc, c.opts), tc: tc, opts: c.opts}
+}
+
+// Probe checks that server:port is up: GET /status/v1/simple/server, retried
+// on /status/v1/simple/master when the first path answers 404
+// (puppetserver.rb:33-46, which retries only for that path). It presents no
+// client certificate, as Puppet's probe uses an SSL context without the node's
+// credentials.
+//
+// With caPEM nil the server is not verified: the node has no CA bundle yet
+// (first run), as in FetchCA. Otherwise the server is verified against caPEM
+// with a hostname check against server; a caPEM that does not parse is an
+// error. Any non-2xx response is an *HTTPError.
+func Probe(ctx context.Context, server string, port int, caPEM []byte, opts ...Option) error {
+	tc := &tls.Config{MinVersion: tls.VersionTLS12, ServerName: server}
+	if caPEM == nil {
+		tc.InsecureSkipVerify = true
+	} else {
+		cas, err := parsePEM(caPEM, "CERTIFICATE", func(der []byte) (*x509.Certificate, error) { return x509.ParseCertificate(der) })
+		if err != nil {
+			return fmt.Errorf("puppetapi: CA bundle: %w", err)
+		}
+		tc.RootCAs = x509.NewCertPool()
+		for _, ca := range cas {
+			tc.RootCAs.AddCert(ca)
+		}
+	}
+	c := &Client{base: baseURL(server, port), hc: newHTTPClient(tc, opts)}
+	defer c.hc.CloseIdleConnections()
+	var statusErr error
+	for _, path := range []string{"/status/v1/simple/server", "/status/v1/simple/master"} {
+		resp, err := c.do(ctx, http.MethodGet, path, nil, acceptText, "", nil, nil)
+		if err != nil {
+			return err
+		}
+		statusErr = nil
+		if resp.StatusCode < 200 || resp.StatusCode > 299 {
+			statusErr = newHTTPError(resp)
+		}
+		resp.Body.Close()
+		if statusErr == nil || resp.StatusCode != http.StatusNotFound {
+			return statusErr
+		}
+	}
+	return statusErr
 }
 
 // newHTTPClient returns a client that ignores proxy settings

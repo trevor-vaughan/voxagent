@@ -130,22 +130,32 @@ func newFakeCA(t *testing.T) *fakeCA {
 	f.caPEM = pemCerts(f.root, f.inter)
 	f.crlPEM = append(crlFor(t, f.root, f.rootKey, 5), crlFor(t, f.inter, f.interKey, 5)...)
 
-	srvKey := testKey(t)
+	f.port = f.listen(http.HandlerFunc(f.serve))
+	return f
+}
+
+// listen starts a TLS server for 127.0.0.1 with a certificate this CA issues,
+// answering every request with h, and returns its port. It is how a test gets
+// a second server under the same CA.
+func (f *fakeCA) listen(h http.Handler) int {
+	f.t.Helper()
+	srvKey := testKey(f.t)
 	st := leafTmpl("puppet")
 	st.IPAddresses = []net.IP{net.ParseIP("127.0.0.1")}
-	srv := issue(t, st, f.inter, &srvKey.PublicKey, f.interKey)
-	s := httptest.NewUnstartedServer(http.HandlerFunc(f.serve))
+	srv := issue(f.t, st, f.inter, &srvKey.PublicKey, f.interKey)
+	s := httptest.NewUnstartedServer(h)
 	s.TLS = &tls.Config{Certificates: []tls.Certificate{{Certificate: [][]byte{srv.Raw, f.inter.Raw}, PrivateKey: srvKey}}}
 	s.StartTLS()
-	t.Cleanup(s.Close)
+	f.t.Cleanup(s.Close)
 	u, err := url.Parse(s.URL)
 	if err != nil {
-		t.Fatal(err)
+		f.t.Fatal(err)
 	}
-	if f.port, err = strconv.Atoi(u.Port()); err != nil {
-		t.Fatal(err)
+	port, err := strconv.Atoi(u.Port())
+	if err != nil {
+		f.t.Fatal(err)
 	}
-	return f
+	return port
 }
 
 func (f *fakeCA) serve(w http.ResponseWriter, r *http.Request) {
@@ -388,6 +398,64 @@ func TestBootstrapFreshNode(t *testing.T) {
 	if strings.Contains(log, "PRIVATE KEY") || strings.Contains(log, "CERTIFICATE REQUEST") {
 		t.Errorf("log carries key or CSR material:\n%s", log)
 	}
+}
+
+// With CA set, every CA-side request goes there and the returned client
+// talks to Server:Port.
+func TestBootstrapUsesCAEndpoint(t *testing.T) {
+	ca := newFakeCA(t)
+	var mu sync.Mutex
+	var nodeReqs []string
+	nodePort := ca.listen(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		nodeReqs = append(nodeReqs, r.Method+" "+r.URL.Path)
+		mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`{"environment":"production"}`))
+	}))
+	cfg := ca.config(filepath.Join(t.TempDir(), "ssl"))
+	cfg.CA = Endpoint{Host: "127.0.0.1", Port: ca.port}
+	cfg.Port = nodePort
+	c, err := Bootstrap(context.Background(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Node(context.Background(), testCertname, "production", ""); err != nil {
+		t.Fatal(err)
+	}
+	assertRequests(t, ca.seen(),
+		"GET /puppet-ca/v1/certificate/ca",
+		"GET /puppet-ca/v1/certificate_revocation_list/ca",
+		"PUT /puppet-ca/v1/certificate_request/"+testCertname,
+		"GET /puppet-ca/v1/certificate/"+testCertname,
+	)
+	mu.Lock()
+	defer mu.Unlock()
+	assertRequests(t, nodeReqs, "GET /puppet/v3/node/"+testCertname)
+}
+
+// A stale ca.pem and crl.pem are refreshed from CA, not from Server:Port.
+func TestBootstrapRefreshUsesCAEndpoint(t *testing.T) {
+	ca := newFakeCA(t)
+	main := newFakeCA(t)
+	ssldir := t.TempDir()
+	ca.seed(t, ssldir)
+	stale := time.Now().Add(-25 * time.Hour).Truncate(time.Second)
+	for _, p := range []string{"certs/ca.pem", "crl.pem"} {
+		if err := os.Chtimes(filepath.Join(ssldir, p), stale, stale); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfg := ca.config(ssldir)
+	cfg.CA = Endpoint{Host: "127.0.0.1", Port: ca.port}
+	cfg.Port = main.port
+	if _, err := Bootstrap(context.Background(), cfg); err != nil {
+		t.Fatal(err)
+	}
+	assertRequests(t, ca.seen(),
+		"GET /puppet-ca/v1/certificate/ca",
+		"GET /puppet-ca/v1/certificate_revocation_list/ca")
+	assertRequests(t, main.seen())
 }
 
 func TestBootstrapSteadyStateNoRequestsButNone(t *testing.T) {

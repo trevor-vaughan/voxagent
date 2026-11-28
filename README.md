@@ -47,7 +47,7 @@ no Augeas library), so a `CGO_ENABLED=0` build fails.
 the server prerequisites are in [Running against an OpenVox server](docs/usage/openvox-server.md).
 
 `voxagent agent --help` lists its flags; their defaults are Puppet's compiled-in
-settings (`puppet.conf` is not read).
+settings, and `puppet.conf` supplies the ones it names ([docs/usage/puppet-conf.md](docs/usage/puppet-conf.md)).
 
 ## Where to go next
 

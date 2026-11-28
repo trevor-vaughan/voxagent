@@ -14,7 +14,12 @@
 #      sends no certificate request; both agents' run-2 reports are compared
 #      with `gatekit compare-reports` through the spine allowlist merged with
 #      this gate's own (tests/agent/allowlist.json), and the resource totals
-#      are checked against D-75; with the server stopped the agent exits 1.
+#      are checked against D-75; a run configured only by puppet.conf (no
+#      --server/--serverport/--certname) applies, a broken puppet.conf is
+#      refused before any request, and a flag overrides the file; server_list
+#      skips an unreachable first entry, refuses when none is reachable, and
+#      report = false stores no report; with the server stopped the agent
+#      exits 1.
 #
 # Why run 2 exits 2 and not 0: the fixture's `notify` resources report a change
 # on EVERY run (a notify's event is its message being logged), and Ruby exits 2
@@ -270,6 +275,91 @@ expect "resources total: voxagent's is Ruby's minus its 7 default resources (D-7
 # The server parsed every report it was sent.
 podman logs "$SERVER" >"$OUT/server.log" 2>&1
 lacks "server log has no 'Could not' (see $OUT/server.log)" grep -q 'Could not' "$OUT/server.log"
+
+# puppet.conf: the agent takes server, port and certname from the file.
+# Placed after the two real runs so this step reuses their signed ssldir (a
+# second CSR for vox.example.test would be refused). The good file's values equal
+# voxagent's defaults, so the controls below name values that differ: they pass
+# only if the file is read.
+PUPPET_CONF=/etc/puppetlabs/puppet/puppet.conf
+PUPPET_CONF_ORIG=/tmp/puppet.conf.orig
+CONF_ARGS=(agent --detailed-exitcodes --verbose)
+write_conf() { podman exec "$VOX_NODE" sh -c "printf '%b' \"\$1\" > $PUPPET_CONF && chmod 0644 $PUPPET_CONF" _ "$1"; }
+clear_probes() { podman exec "$VOX_NODE" sh -c 'rm -rf /tmp/vox_probe_*'; }
+# conf_run LOG [FLAG...]: run the agent with the written file; the caller reads $?.
+conf_run() {
+  local log="$1"
+  shift
+  podman exec "$VOX_NODE" voxagent "${CONF_ARGS[@]}" "$@" >"$OUT/vox/$log" 2>&1
+}
+GOOD_CONF='[agent]\nserver = puppet\nserverport = 8140\ncertname = vox.example.test\n'
+podman exec "$VOX_NODE" cp -p "$PUPPET_CONF" "$PUPPET_CONF_ORIG" || {
+  echo "agent-gate: could not save the image's puppet.conf" >&2
+  exit 2
+}
+clear_probes
+
+# Controls: the file's server and serverport are used (each differs from the default).
+write_conf '[agent]\nserver = nohost.invalid\n'
+mark="$(access_lines)"
+conf_run puppet-conf-server.log
+expect "vox with puppet.conf server = nohost.invalid exit code" 1 "$?"
+expect "vox with puppet.conf server = nohost.invalid sent no request" 0 "$(access_since "$mark" | wc -l)"
+write_conf '[agent]\nserverport = 1\n'
+mark="$(access_lines)"
+conf_run puppet-conf-port.log
+expect "vox with puppet.conf serverport = 1 exit code" 1 "$?"
+expect "vox with puppet.conf serverport = 1 sent no request" 0 "$(access_since "$mark" | wc -l)"
+
+# All three settings named: applies.
+write_conf "$GOOD_CONF"
+reset_reports vox.example.test
+conf_run puppet-conf.log
+expect "vox configured by puppet.conf alone exit code" 2 "$?"
+check_applied "$VOX_NODE"
+
+# A broken file is refused before any request or apply.
+clear_probes
+write_conf "garbage\n$GOOD_CONF"
+mark="$(access_lines)"
+conf_run puppet-conf-broken.log
+expect "vox with a broken puppet.conf exit code" 1 "$?"
+holds "vox output names the file, line and reason" grep -q "voxagent: puppet.conf: $PUPPET_CONF:1: Could not match line" "$OUT/vox/puppet-conf-broken.log"
+expect "vox with a broken puppet.conf sent no request" 0 "$(access_since "$mark" | wc -l)"
+lacks "vox applied nothing with a broken puppet.conf" podman exec "$VOX_NODE" sh -c 'compgen -G "/tmp/vox_probe_*"'
+
+# A flag wins over the file: the file names an unreachable server, the flag the real one.
+write_conf '[agent]\nserver = nohost.invalid\n'
+conf_run puppet-conf-flag.log --server puppet
+expect "vox --server puppet overrides puppet.conf server = nohost.invalid exit code" 2 "$?"
+check_applied "$VOX_NODE"
+
+# server_list: the first unreachable entry is skipped, the next one serves the run.
+clear_probes
+write_conf '[agent]\nserver_list = nohost.invalid,puppet\ncertname = vox.example.test\n'
+conf_run puppet-conf-server-list.log
+expect "vox with server_list = nohost.invalid,puppet exit code" 2 "$?"
+check_applied "$VOX_NODE"
+expect "vox server_list failover logged one 'trying the next server'" 1 \
+  "$(grep -c 'is unavailable: .*; trying the next server' "$OUT/vox/puppet-conf-server-list.log")"
+
+# report = false: the run applies but sends no report.
+reset_reports vox.example.test
+write_conf "${GOOD_CONF}report = false\n"
+conf_run puppet-conf-report-false.log
+expect "vox with puppet.conf report = false exit code" 2 "$?"
+expect "vox with puppet.conf report = false stored no report" 0 \
+  "$(podman exec "$SERVER" sh -c "ls $SERVER_REPORTS/vox.example.test/*.yaml 2>/dev/null | wc -l")"
+
+# server_list with every entry unreachable: refused, no request reaches the server.
+write_conf '[agent]\nserver_list = nohost.invalid,nohost2.invalid:9\ncertname = vox.example.test\n'
+mark="$(access_lines)"
+conf_run puppet-conf-server-list-all-down.log
+expect "vox with an all-unreachable server_list exit code" 1 "$?"
+holds "vox names the failed server_list" grep -q "voxagent: could not select a functional puppet server from server_list: 'nohost.invalid,nohost2.invalid:9'" "$OUT/vox/puppet-conf-server-list-all-down.log"
+expect "vox with an all-unreachable server_list sent no request" 0 "$(access_since "$mark" | wc -l)"
+
+podman exec "$VOX_NODE" cp -p "$PUPPET_CONF_ORIG" "$PUPPET_CONF" || bad "could not restore the image's puppet.conf"
 
 # Negative: server gone.
 podman stop -t 1 "$SERVER" >/dev/null 2>&1
