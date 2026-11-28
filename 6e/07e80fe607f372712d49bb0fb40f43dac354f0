@@ -1,0 +1,35 @@
+internal/agent/ssl_test.go
+  s_e21ccebc49f426::t_3a600c2656514c 414
+internal/agent/run_test.go
+  s_e21ccebc49f426::t_ba6b8b6099516a 41,477,516,551
+  s_e21ccebc49f426::t_3a600c2656514c 588,615
+internal/lib/puppetconf/load.go
+  s_e21ccebc49f426::t_85d4be25d1dc44 37
+internal/agent/servers.go
+  s_e21ccebc49f426::t_85d4be25d1dc44 61
+internal/agent/servers_test.go
+  s_e21ccebc49f426::t_ba6b8b6099516a 26,35,92,215,222
+internal/lib/puppetconf/parse.go
+  s_e21ccebc49f426::t_85d4be25d1dc44 215-216,225-226
+internal/puppetapi/tls.go
+  s_e21ccebc49f426::t_ba6b8b6099516a 189
+cmd/voxagent/agent_test.go
+  s_e21ccebc49f426::t_ba6b8b6099516a 145
+  s_e21ccebc49f426::t_3a600c2656514c 215
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "6e07e80fe607f372712d49bb0fb40f43dac354f0",
+  "prompts": {},
+  "sessions": {
+    "s_e21ccebc49f426": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "82fdf138-62df-419d-a672-f3bcd68ba603",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "LLM (riotbox) <llm@riotbox>"
+    }
+  }
+}
