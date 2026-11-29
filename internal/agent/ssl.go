@@ -55,10 +55,12 @@ var (
 // DER of the CA bundle's self-signed root, hex, colons optional. WaitForCert
 // is the poll interval while the certificate is unsigned; 0 exits as Puppet
 // does. Timeout bounds each HTTP request of the run, on every client built
-// here; 0 means no limit. Now defaults to time.Now and Log to io.Discard.
+// here; 0 means no limit. CA is where the CA bundle, CRL, CSR and certificate
+// are requested; the zero value means Server:Port. Now defaults to time.Now and Log to io.Discard.
 type SSLConfig struct {
 	Server        string
 	Port          int
+	CA            Endpoint
 	SSLDir        string
 	Certname      string
 	WaitForCert   time.Duration
@@ -66,6 +68,14 @@ type SSLConfig struct {
 	Timeout       time.Duration
 	Now           func() time.Time
 	Log           io.Writer
+}
+
+// caEndpoint is where CA-side requests go: c.CA, else the server itself.
+func (c SSLConfig) caEndpoint() Endpoint {
+	if c.CA == (Endpoint{}) {
+		return Endpoint{Host: c.Server, Port: c.Port}
+	}
+	return c.CA
 }
 
 // sslFiles are the ssldir paths Puppet uses.
@@ -186,15 +196,16 @@ func makeSSLDirs(f sslFiles) error {
 // ensureCA returns the trusted CA bundle and whether it changed in this call,
 // which forces a CRL refresh as in Puppet: a new CA needs its CRL.
 func ensureCA(ctx context.Context, c SSLConfig, f sslFiles, pin []byte) ([]byte, bool, error) {
+	caEP := c.caEndpoint()
 	caPEM, info, err := readTrusted(f.ca, false)
 	if errors.Is(err, fs.ErrNotExist) {
-		caPEM, err = puppetapi.FetchCA(ctx, c.Server, c.Port, puppetapi.Timeout(c.Timeout))
+		caPEM, err = puppetapi.FetchCA(ctx, caEP.Host, caEP.Port, puppetapi.Timeout(c.Timeout))
 		if err != nil {
 			return nil, false, fmt.Errorf("fetch CA bundle: %w", err)
 		}
 		fp, err := trustRoot(caPEM, pin)
 		if err != nil {
-			return nil, false, fmt.Errorf("CA bundle from %s: %w", c.Server, err)
+			return nil, false, fmt.Errorf("CA bundle from %s: %w", caEP.Host, err)
 		}
 		fmt.Fprintf(c.Log, "Fetched CA bundle; root CA SHA-256 fingerprint %s\n", fp)
 		// ca.pem is saved before the CRL is fetched, as Puppet does: the CRL
@@ -216,7 +227,7 @@ func ensureCA(ctx context.Context, c SSLConfig, f sslFiles, pin []byte) ([]byte,
 		return caPEM, false, nil
 	}
 
-	client, err := puppetapi.New(c.Server, c.Port, caPEM, nil, nil, puppetapi.Timeout(c.Timeout))
+	client, err := puppetapi.New(caEP.Host, caEP.Port, caPEM, nil, nil, puppetapi.Timeout(c.Timeout))
 	if err != nil {
 		return nil, false, fmt.Errorf("%s: %w", f.ca, err)
 	}
@@ -275,10 +286,11 @@ func checkRefreshedCA(current, fresh []byte) error {
 // when stale or when force is set (the CA bundle changed). A failed refresh
 // keeps the existing file and warns.
 func ensureCRL(ctx context.Context, c SSLConfig, f sslFiles, caPEM []byte, force bool) ([]byte, error) {
+	caEP := c.caEndpoint()
 	// CRL requests verify the server against the CA bundle without checking
 	// revocation: the CRL being fetched is what revocation needs (Puppet's
 	// root context).
-	client, err := puppetapi.New(c.Server, c.Port, caPEM, nil, nil, puppetapi.Timeout(c.Timeout))
+	client, err := puppetapi.New(caEP.Host, caEP.Port, caPEM, nil, nil, puppetapi.Timeout(c.Timeout))
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", f.ca, err)
 	}
@@ -292,7 +304,7 @@ func ensureCRL(ctx context.Context, c SSLConfig, f sslFiles, caPEM []byte, force
 			return nil, fmt.Errorf("fetch CRL bundle: %w", err)
 		}
 		if err := checkCRLBundle(crlPEM, caPEM, nil, c.Now()); err != nil {
-			return nil, fmt.Errorf("CRL bundle from %s: %w", c.Server, err)
+			return nil, fmt.Errorf("CRL bundle from %s: %w", caEP.Host, err)
 		}
 		if err := writeFileAtomic(f.crl, crlPEM, 0o644); err != nil {
 			return nil, err
@@ -429,13 +441,14 @@ func ensureKey(c SSLConfig, f sslFiles) (*rsa.PrivateKey, error) {
 // c.WaitForCert while it is unsigned, then saves it once it passes every
 // check, and removes the CSR as Puppet does.
 func requestCert(ctx context.Context, c SSLConfig, f sslFiles, caPEM, crlPEM []byte, key *rsa.PrivateKey) (*puppetapi.Client, error) {
+	caEP := c.caEndpoint()
 	csrPEM, err := createCSR(c.Certname, key)
 	if err != nil {
 		return nil, err
 	}
 	// CSR and certificate requests verify the server and check revocation,
 	// but present no client certificate: the node has none yet.
-	ca, err := puppetapi.New(c.Server, c.Port, caPEM, crlPEM, nil, puppetapi.Timeout(c.Timeout))
+	ca, err := puppetapi.New(caEP.Host, caEP.Port, caPEM, crlPEM, nil, puppetapi.Timeout(c.Timeout))
 	if err != nil {
 		return nil, err
 	}
@@ -461,7 +474,7 @@ func requestCert(ctx context.Context, c SSLConfig, f sslFiles, caPEM, crlPEM []b
 		if found {
 			client, err := nodeClient(c, caPEM, crlPEM, certPEM, key)
 			if err != nil {
-				return nil, fmt.Errorf("certificate from %s: %w", c.Server, err)
+				return nil, fmt.Errorf("certificate from %s: %w", caEP.Host, err)
 			}
 			if err := writeFileAtomic(f.cert, certPEM, 0o644); err != nil {
 				return nil, err

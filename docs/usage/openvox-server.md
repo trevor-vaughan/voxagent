@@ -39,11 +39,13 @@ the table below.
 
 | Flag | Default | Meaning |
 |---|---|---|
+| `--confdir` | `/etc/puppetlabs/puppet` (root), else `~/.puppetlabs/etc/puppet` | Holds `puppet.conf` and is `$confdir` in it. See [`puppet.conf`](puppet-conf.md). |
+| `--config` | `<confdir>/puppet.conf` | The `puppet.conf` to read. A missing file means defaults. |
 | `--server` | `puppet` | Server host name. The server certificate must name it. |
 | `--serverport` | `8140` | Server port. |
 | `--certname` | the FQDN, lower case | This node's certificate name. |
 | `--environment` | `production` | Environment to request; the server's node classification may override it. |
-| `--ssldir` | `/etc/puppetlabs/puppet/ssl` | CA bundle, CRL, key and certificate. |
+| `--ssldir` | `/etc/puppetlabs/puppet/ssl` (root), else `$HOME/.puppetlabs/etc/puppet/ssl` (`$confdir/ssl`) | CA bundle, CRL, key and certificate. See [`puppet.conf`](puppet-conf.md). |
 | `--ca-fingerprint` | unset | Pin the CA; see below. |
 | `--waitforcert` | `0` | Poll interval while the certificate is unsigned, in Puppet's syntax: seconds (`120`) or a number with `s`, `m`, `h`, `d` or `y` (`30s`, `2m`). `0` exits instead of waiting. Puppet's default is `2m`. |
 | `--facter` | `/opt/puppetlabs/puppet/bin/facter` | Absolute path of the facter binary. |
@@ -61,7 +63,8 @@ the table below.
 | `--debug` | off | Also log debug-level lines; implies `--verbose`. See [Log levels](logging.md). |
 | `--report-dir` | unset | Also write the run's report to this directory. |
 
-Defaults are Puppet's compiled-in settings; `puppet.conf` is not read.
+Defaults are Puppet's compiled-in settings. A flag overrides `puppet.conf`, which overrides
+the default; see [`puppet.conf`](puppet-conf.md).
 `voxagent agent --help` is the authority on the flags.
 
 **Console output.** The run's log lines are printed as Puppet's console prints
@@ -187,8 +190,8 @@ applied". `RandomizedDelaySec` stands in for Puppet's splay. Two runs at once
 are allowed (there is no run lock); a oneshot unit cannot overlap itself.
 
 Not implemented: daemon mode, splay, a run lock, cached catalogs (a down
-server fails the run), `puppet.conf`, static catalogs, HTTP proxies
-(proxy environment variables are ignored), `server_list` failover, certificate
+server fails the run), settings in `puppet.conf` beyond those on [its page](puppet-conf.md), static catalogs, HTTP proxies
+(proxy environment variables are ignored), certificate
 renewal, CA rotation, `csr_attributes.yaml`, `last_run_summary.yaml`, and
 SPIFFE or catalog signing. The deliberate differences from `puppet agent` are
 registered as D-59 to D-77 in

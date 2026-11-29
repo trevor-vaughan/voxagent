@@ -47,9 +47,17 @@ func writeCatalog(t *testing.T, dir string, resources []map[string]any) string {
 	return path
 }
 
+// run executes bin with args. An apply or agent run that names no puppet.conf
+// of its own (--config or --confdir) gets an absent --config and a fresh
+// HOME, so neither the developer's ~/.puppetlabs nor root's /etc/puppetlabs
+// puppet.conf reaches it.
 func run(t *testing.T, bin string, args ...string) (stdout, stderr string, code int) {
 	t.Helper()
 	cmd := exec.Command(bin, args...)
+	if len(args) > 0 && (args[0] == "apply" || args[0] == "agent") && !namesPuppetConf(args[1:]) {
+		cmd.Args = slices.Concat([]string{bin, args[0], "--config", filepath.Join(t.TempDir(), "absent.conf")}, args[1:])
+		cmd.Env = append(os.Environ(), "HOME="+t.TempDir())
+	}
 	var out, errBuf strings.Builder
 	cmd.Stdout = &out
 	cmd.Stderr = &errBuf
@@ -65,6 +73,18 @@ func run(t *testing.T, bin string, args ...string) (stdout, stderr string, code 
 		code = ee.ExitCode()
 	}
 	return out.String(), errBuf.String(), code
+}
+
+// namesPuppetConf reports whether args give --config or --confdir, in any
+// form the flag package accepts.
+func namesPuppetConf(args []string) bool {
+	for _, a := range args {
+		name, _, _ := strings.Cut(strings.TrimLeft(a, "-"), "=")
+		if strings.HasPrefix(a, "-") && (name == "config" || name == "confdir") {
+			return true
+		}
+	}
+	return false
 }
 
 func fileResource(path string, params map[string]any) map[string]any {

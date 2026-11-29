@@ -1,0 +1,1053 @@
+{
+  "openvox": "8.34.0",
+  "cases": [
+    {
+      "name": "p1_root_defaults",
+      "conf_b64": "",
+      "conf_present": false,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+      },
+      "query": [
+        "confdir",
+        "vardir",
+        "ssldir",
+        "libdir",
+        "pluginfactdest",
+        "server",
+        "serverport",
+        "environment",
+        "noop",
+        "waitforcert",
+        "certname"
+      ],
+      "values": {
+        "certname": "node.example.test",
+        "confdir": "/etc/puppetlabs/puppet",
+        "environment": "production",
+        "libdir": "/opt/puppetlabs/puppet/cache/lib",
+        "noop": "false",
+        "pluginfactdest": "/opt/puppetlabs/puppet/cache/facts.d",
+        "server": "puppet",
+        "serverport": "8140",
+        "ssldir": "/etc/puppetlabs/puppet/ssl",
+        "vardir": "/opt/puppetlabs/puppet/cache",
+        "waitforcert": "120"
+      },
+      "puppet_error": null,
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": ""
+    },
+    {
+      "name": "p1_nonroot_defaults_no_confdir",
+      "conf_b64": "",
+      "conf_present": false,
+      "run_mode": "agent",
+      "uid": "probe",
+      "flags": {
+      },
+      "query": [
+        "confdir",
+        "vardir",
+        "ssldir",
+        "libdir",
+        "pluginfactdest"
+      ],
+      "values": {
+        "confdir": "/home/probe/.puppetlabs/etc/puppet",
+        "libdir": "/home/probe/.puppetlabs/opt/puppet/cache/lib",
+        "pluginfactdest": "/home/probe/.puppetlabs/opt/puppet/cache/facts.d",
+        "ssldir": "/home/probe/.puppetlabs/etc/puppet/ssl",
+        "vardir": "/home/probe/.puppetlabs/opt/puppet/cache"
+      },
+      "puppet_error": null,
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": ""
+    },
+    {
+      "name": "p1_nonroot_defaults_with_confdir",
+      "conf_b64": "",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "probe",
+      "flags": {
+      },
+      "query": [
+        "confdir",
+        "vardir",
+        "ssldir",
+        "libdir",
+        "pluginfactdest"
+      ],
+      "values": {
+        "confdir": "/tmp/pc/p1_nonroot_defaults_with_confdir/etc",
+        "libdir": "/home/probe/.puppetlabs/opt/puppet/cache/lib",
+        "pluginfactdest": "/home/probe/.puppetlabs/opt/puppet/cache/facts.d",
+        "ssldir": "/tmp/pc/p1_nonroot_defaults_with_confdir/etc/ssl",
+        "vardir": "/home/probe/.puppetlabs/opt/puppet/cache"
+      },
+      "puppet_error": null,
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": ""
+    },
+    {
+      "name": "p1_sections_agent",
+      "conf_b64": "W21haW5dCnZhcmRpcj0vc3J2L3YKc2VydmVyPW1haW5zcnYKW2FnZW50XQpzZXJ2ZXI9YWdlbnRzcnYKW3VzZXJdCnNlcnZlcj11c2Vyc3J2CltzZXJ2ZXJdCnNlcnZlcj1zZXJ2ZXJzcnYK",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+      },
+      "query": [
+        "server",
+        "vardir",
+        "libdir",
+        "pluginfactdest"
+      ],
+      "values": {
+        "libdir": "/srv/v/lib",
+        "pluginfactdest": "/srv/v/facts.d",
+        "server": "agentsrv",
+        "vardir": "/srv/v"
+      },
+      "puppet_error": null,
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": ""
+    },
+    {
+      "name": "p1_sections_user",
+      "conf_b64": "W21haW5dCnZhcmRpcj0vc3J2L3YKc2VydmVyPW1haW5zcnYKW2FnZW50XQpzZXJ2ZXI9YWdlbnRzcnYKW3VzZXJdCnNlcnZlcj11c2Vyc3J2CltzZXJ2ZXJdCnNlcnZlcj1zZXJ2ZXJzcnYK",
+      "conf_present": true,
+      "run_mode": "user",
+      "uid": "root",
+      "flags": {
+      },
+      "query": [
+        "server",
+        "vardir",
+        "libdir",
+        "pluginfactdest"
+      ],
+      "values": {
+        "libdir": "/srv/v/lib",
+        "pluginfactdest": "/srv/v/facts.d",
+        "server": "usersrv",
+        "vardir": "/srv/v"
+      },
+      "puppet_error": null,
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": ""
+    },
+    {
+      "name": "p1_main_only",
+      "conf_b64": "W21haW5dCnNlcnZlcj1tYWluc3J2Cg==",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+      },
+      "query": [
+        "server"
+      ],
+      "values": {
+        "server": "mainsrv"
+      },
+      "puppet_error": null,
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": ""
+    },
+    {
+      "name": "p1_interp_order_reversed",
+      "conf_b64": "W21haW5dCnNzbGRpciA9ICR2YXJkaXIvbXlzc2wKdmFyZGlyPS9zcnYvdwo=",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+      },
+      "query": [
+        "ssldir",
+        "vardir"
+      ],
+      "values": {
+        "ssldir": "/srv/w/myssl",
+        "vardir": "/srv/w"
+      },
+      "puppet_error": null,
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": ""
+    },
+    {
+      "name": "p1_interp_order_forward",
+      "conf_b64": "W21haW5dCnZhcmRpcj0vc3J2L3cKc3NsZGlyID0gJHZhcmRpci9teXNzbAo=",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+      },
+      "query": [
+        "ssldir",
+        "vardir"
+      ],
+      "values": {
+        "ssldir": "/srv/w/myssl",
+        "vardir": "/srv/w"
+      },
+      "puppet_error": null,
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": ""
+    },
+    {
+      "name": "p2_garbage_line",
+      "conf_b64": "Z2FyYmFnZSBsaW5lCg==",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+      },
+      "query": [
+        "server"
+      ],
+      "values": {
+        "server": "puppet"
+      },
+      "puppet_error": "Error: Could not parse /tmp/pc/p2_garbage_line/etc/puppet.conf: Could not match line garbage line (file: /tmp/pc/p2_garbage_line/etc/puppet.conf, line: 1)",
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": "Error: Could not parse /tmp/pc/p2_garbage_line/etc/puppet.conf: Could not match line garbage line\n (file: /tmp/pc/p2_garbage_line/etc/puppet.conf, line: 1)\n"
+    },
+    {
+      "name": "p2_illegal_section",
+      "conf_b64": "W3Byb2R1Y3Rpb25dCnNlcnZlcj14Cg==",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+      },
+      "query": [
+        "server"
+      ],
+      "values": {
+        "server": "puppet"
+      },
+      "puppet_error": "Error: Could not parse /tmp/pc/p2_illegal_section/etc/puppet.conf: Illegal section 'production' in config file at (file: /tmp/pc/p2_illegal_section/etc/puppet.conf, line: 1). The only valid puppet.conf sections are: [main, server, master, agent, user]. Please use the directory environments feature to specify environments. (See https://puppet.com/docs/puppet/latest/environments_about.html)",
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": "Error: Could not parse /tmp/pc/p2_illegal_section/etc/puppet.conf: Illegal section 'production' in config file at (file: /tmp/pc/p2_illegal_section/etc/puppet.conf, line: 1). The only valid puppet.conf sections are: [main, server, master, agent, user]. Please use the directory environments feature to specify environments. (See https://puppet.com/docs/puppet/latest/environments_about.html)\n"
+    },
+    {
+      "name": "p2_metadata_owner",
+      "conf_b64": "W21haW5dCnZhcmRpciA9IC9zcnYvbSB7b3duZXIgPSBzZXJ2aWNlfQo=",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+      },
+      "query": [
+        "vardir"
+      ],
+      "values": {
+        "vardir": "/srv/m"
+      },
+      "puppet_error": null,
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": ""
+    },
+    {
+      "name": "p2_inline_quoted_comment",
+      "conf_b64": "W2FnZW50XQpzZXJ2ZXIgPSAicSBzcnYiICMgdHJhaWxpbmcK",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+      },
+      "query": [
+        "server"
+      ],
+      "values": {
+        "server": "q srv\" # trailing"
+      },
+      "puppet_error": null,
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": ""
+    },
+    {
+      "name": "p2_inline_hash_comment",
+      "conf_b64": "W2FnZW50XQpzZXJ2ZXIgPSBwbGFpbiAjIHRyYWlsaW5nCg==",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+      },
+      "query": [
+        "server"
+      ],
+      "values": {
+        "server": "plain # trailing"
+      },
+      "puppet_error": null,
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": ""
+    },
+    {
+      "name": "p2_serverport_spaces",
+      "conf_b64": "W2FnZW50XQpzZXJ2ZXJwb3J0PSAgOTAwMAo=",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+      },
+      "query": [
+        "serverport"
+      ],
+      "values": {
+        "serverport": "9000"
+      },
+      "puppet_error": null,
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": ""
+    },
+    {
+      "name": "p2_missing_file",
+      "conf_b64": "",
+      "conf_present": false,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+      },
+      "query": [
+        "server",
+        "serverport"
+      ],
+      "values": {
+        "server": "puppet",
+        "serverport": "8140"
+      },
+      "puppet_error": null,
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": ""
+    },
+    {
+      "name": "p2_config_flag",
+      "conf_b64": "W2FnZW50XQpzZXJ2ZXI9dmlhY29uZmlnCg==",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+        "config": "/tmp/pc/p2_config_flag/etc/puppet.conf"
+      },
+      "query": [
+        "server"
+      ],
+      "values": {
+        "server": "viaconfig"
+      },
+      "puppet_error": null,
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": ""
+    },
+    {
+      "name": "p2_serverport_abc",
+      "conf_b64": "W2FnZW50XQpzZXJ2ZXJwb3J0PWFiYwo=",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+      },
+      "query": [
+        "serverport"
+      ],
+      "values": null,
+      "puppet_error": "Error: Cannot convert '\"abc\"' to an integer for parameter: masterport",
+      "puppet_continues": false,
+      "exit_status": 0,
+      "stderr": "Error: Cannot convert '\"abc\"' to an integer for parameter: masterport\n"
+    },
+    {
+      "name": "p2_noop_true",
+      "conf_b64": "W2FnZW50XQpub29wPXRydWUK",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+      },
+      "query": [
+        "noop"
+      ],
+      "values": {
+        "noop": "true"
+      },
+      "puppet_error": null,
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": ""
+    },
+    {
+      "name": "p2_flag_over_conf",
+      "conf_b64": "W2FnZW50XQpzZXJ2ZXI9Y29uZgo=",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+        "server": "cli"
+      },
+      "query": [
+        "server"
+      ],
+      "values": {
+        "server": "cli"
+      },
+      "puppet_error": null,
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": ""
+    },
+    {
+      "name": "p2_unknown_setting",
+      "conf_b64": "W2FnZW50XQpib2d1c19zZXR0aW5nPTEKc2VydmVyPXgK",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+      },
+      "query": [
+        "server"
+      ],
+      "values": {
+        "server": "x"
+      },
+      "puppet_error": null,
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": ""
+    },
+    {
+      "name": "p2_parse_error_with_flag",
+      "conf_b64": "Z2FyYmFnZSBsaW5lCg==",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+        "server": "cli"
+      },
+      "query": [
+        "server"
+      ],
+      "values": {
+        "server": "cli"
+      },
+      "puppet_error": "Error: Could not parse /tmp/pc/p2_parse_error_with_flag/etc/puppet.conf: Could not match line garbage line (file: /tmp/pc/p2_parse_error_with_flag/etc/puppet.conf, line: 1)",
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": "Error: Could not parse /tmp/pc/p2_parse_error_with_flag/etc/puppet.conf: Could not match line garbage line\n (file: /tmp/pc/p2_parse_error_with_flag/etc/puppet.conf, line: 1)\n"
+    },
+    {
+      "name": "m1_repeated_setting",
+      "conf_b64": "W2FnZW50XQpzZXJ2ZXI9Zmlyc3QKc2VydmVyPXNlY29uZAo=",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+      },
+      "query": [
+        "server"
+      ],
+      "values": {
+        "server": "first"
+      },
+      "puppet_error": null,
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": ""
+    },
+    {
+      "name": "m2_masterport_then_serverport",
+      "conf_b64": "W2FnZW50XQptYXN0ZXJwb3J0PTExMTEKc2VydmVycG9ydD0yMjIyCg==",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+      },
+      "query": [
+        "serverport",
+        "masterport"
+      ],
+      "values": {
+        "masterport": "1111",
+        "serverport": "2222"
+      },
+      "puppet_error": null,
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": ""
+    },
+    {
+      "name": "m2_serverport_then_masterport",
+      "conf_b64": "W2FnZW50XQpzZXJ2ZXJwb3J0PTIyMjIKbWFzdGVycG9ydD0xMTExCg==",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+      },
+      "query": [
+        "serverport",
+        "masterport"
+      ],
+      "values": {
+        "masterport": "1111",
+        "serverport": "2222"
+      },
+      "puppet_error": null,
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": ""
+    },
+    {
+      "name": "m2_masterport_only",
+      "conf_b64": "W2FnZW50XQptYXN0ZXJwb3J0PTExMTEK",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+      },
+      "query": [
+        "serverport",
+        "masterport"
+      ],
+      "values": {
+        "masterport": "1111",
+        "serverport": "1111"
+      },
+      "puppet_error": null,
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": ""
+    },
+    {
+      "name": "m2_serverport_only",
+      "conf_b64": "W2FnZW50XQpzZXJ2ZXJwb3J0PTIyMjIK",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+      },
+      "query": [
+        "serverport",
+        "masterport"
+      ],
+      "values": {
+        "masterport": "8140",
+        "serverport": "2222"
+      },
+      "puppet_error": null,
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": ""
+    },
+    {
+      "name": "m3_cycle",
+      "conf_b64": "W21haW5dCnZhcmRpcj0kbGliZGlyCmxpYmRpcj0kdmFyZGlyL2xpYgo=",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+      },
+      "query": [
+        "vardir",
+        "libdir"
+      ],
+      "values": null,
+      "puppet_error": "Error: Could not initialize global default settings: stack level too deep",
+      "puppet_continues": false,
+      "exit_status": 1,
+      "stderr": "Error: Could not initialize global default settings: stack level too deep\n"
+    },
+    {
+      "name": "m4_environment_in_vardir",
+      "conf_b64": "W21haW5dCnZhcmRpcj0vc3J2LyRlbnZpcm9ubWVudAo=",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+      },
+      "query": [
+        "vardir",
+        "libdir"
+      ],
+      "values": {
+        "libdir": "/srv/$environment/lib",
+        "vardir": "/srv/$environment"
+      },
+      "puppet_error": null,
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": "Warning: You cannot interpolate $environment within 'vardir' when using directory environments. Its value will remain /srv/$environment.\nWarning: You cannot interpolate $environment within 'vardir' when using directory environments. Its value will remain /srv/$environment.\nWarning: You cannot interpolate $environment within 'vardir' when using directory environments. Its value will remain /srv/$environment.\nWarning: You cannot interpolate $environment within 'vardir' when using directory environments. Its value will remain /srv/$environment.\nWarning: You cannot interpolate $environment within 'vardir' when using directory environments. Its value will remain /srv/$environment.\nWarning: You cannot interpolate $environment within 'vardir' when using directory environments. Its value will remain /srv/$environment.\nWarning: You cannot interpolate $environment within 'vardir' when using directory environments. Its value will remain /srv/$environment.\nWarning: You cannot interpolate $environment within 'vardir' when using directory environments. Its value will remain /srv/$environment.\nWarning: You cannot interpolate $environment within 'vardir' when using directory environments. Its value will remain /srv/$environment.\nWarning: You cannot interpolate $environment within 'vardir' when using directory environments. Its value will remain /srv/$environment.\nWarning: You cannot interpolate $environment within 'vardir' when using directory environments. Its value will remain /srv/$environment.\n"
+    },
+    {
+      "name": "m5_non_ascii_setting_name",
+      "conf_b64": "W2FnZW50XQpzw6lydmVyID0geApzZXJ2ZXIgPSB5Cg==",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+      },
+      "query": [
+        "server"
+      ],
+      "values": {
+        "server": "y"
+      },
+      "puppet_error": null,
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": ""
+    },
+    {
+      "name": "m6_certname_upper",
+      "conf_b64": "W2FnZW50XQpjZXJ0bmFtZT1Wb3guRXhhbXBsZQo=",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+      },
+      "query": [
+        "certname"
+      ],
+      "values": {
+        "certname": "Vox.Example"
+      },
+      "puppet_error": null,
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": ""
+    },
+    {
+      "name": "m6_certname_slash",
+      "conf_b64": "W2FnZW50XQpjZXJ0bmFtZT1hL2IK",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+      },
+      "query": [
+        "certname"
+      ],
+      "values": {
+        "certname": "a/b"
+      },
+      "puppet_error": null,
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": ""
+    },
+    {
+      "name": "m7_relative_vardir",
+      "conf_b64": "W21haW5dCnZhcmRpcj1yZWwvdgo=",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+      },
+      "query": [
+        "vardir",
+        "libdir"
+      ],
+      "values": {
+        "libdir": "/rel/v/lib",
+        "vardir": "/rel/v"
+      },
+      "puppet_error": null,
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": ""
+    },
+    {
+      "name": "m8_noop_yes",
+      "conf_b64": "W2FnZW50XQpub29wPXllcwo=",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+      },
+      "query": [
+        "noop"
+      ],
+      "values": null,
+      "puppet_error": "Error: Invalid value '\"yes\"' for boolean parameter: noop",
+      "puppet_continues": false,
+      "exit_status": 1,
+      "stderr": "Error: Invalid value '\"yes\"' for boolean parameter: noop\nError: Try 'puppet help config print' for usage\n"
+    },
+    {
+      "name": "m9_server_true",
+      "conf_b64": "W2FnZW50XQpzZXJ2ZXI9dHJ1ZQo=",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+      },
+      "query": [
+        "server"
+      ],
+      "values": {
+        "server": "true"
+      },
+      "puppet_error": null,
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": ""
+    },
+    {
+      "name": "m10_crlf",
+      "conf_b64": "W2FnZW50XQ0Kc2VydmVyPWNybGYNCnNlcnZlcnBvcnQ9OTAwMQ0K",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+      },
+      "query": [
+        "server",
+        "serverport"
+      ],
+      "values": {
+        "server": "crlf",
+        "serverport": "9001"
+      },
+      "puppet_error": null,
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": ""
+    },
+    {
+      "name": "m11_header_trailing_text",
+      "conf_b64": "W2FnZW50XSB4CnNlcnZlcj15Cg==",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+      },
+      "query": [
+        "server"
+      ],
+      "values": {
+        "server": "puppet"
+      },
+      "puppet_error": "Error: Could not parse /tmp/pc/m11_header_trailing_text/etc/puppet.conf: Could not match line [agent] x (file: /tmp/pc/m11_header_trailing_text/etc/puppet.conf, line: 1)",
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": "Error: Could not parse /tmp/pc/m11_header_trailing_text/etc/puppet.conf: Could not match line [agent] x\n (file: /tmp/pc/m11_header_trailing_text/etc/puppet.conf, line: 1)\n"
+    },
+    {
+      "name": "m12_braced_interpolation",
+      "conf_b64": "W21haW5dCnZhcmRpcj0vc3J2L3YKc3NsZGlyPSR7dmFyZGlyfS9zCg==",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+      },
+      "query": [
+        "ssldir"
+      ],
+      "values": {
+        "ssldir": "/tmp/pc/m12_braced_interpolation/etc/ssl"
+      },
+      "puppet_error": "Error: Could not parse /tmp/pc/m12_braced_interpolation/etc/puppet.conf: Could not parse '${vardir}/s'",
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": "Error: Could not parse /tmp/pc/m12_braced_interpolation/etc/puppet.conf: Could not parse '${vardir}/s'\n"
+    },
+    {
+      "name": "m12_unbraced_interpolation",
+      "conf_b64": "W21haW5dCnZhcmRpcj0vc3J2L3YKc3NsZGlyPSR2YXJkaXIvcwo=",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+      },
+      "query": [
+        "ssldir"
+      ],
+      "values": {
+        "ssldir": "/srv/v/s"
+      },
+      "puppet_error": null,
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": ""
+    },
+    {
+      "name": "m13_vardir_flag",
+      "conf_b64": "",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+        "vardir": "/x"
+      },
+      "query": [
+        "libdir",
+        "pluginfactdest"
+      ],
+      "values": {
+        "libdir": "/x/lib",
+        "pluginfactdest": "/x/facts.d"
+      },
+      "puppet_error": null,
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": ""
+    },
+    {
+      "name": "m14_serverport_hex",
+      "conf_b64": "W2FnZW50XQpzZXJ2ZXJwb3J0ID0gMHgxZjkwCg==",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+      },
+      "query": [
+        "serverport"
+      ],
+      "values": {
+        "serverport": "8080"
+      },
+      "puppet_error": null,
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": ""
+    },
+    {
+      "name": "m14_serverport_leading_zero",
+      "conf_b64": "W2FnZW50XQpzZXJ2ZXJwb3J0ID0gMDgxNDAK",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+      },
+      "query": [
+        "serverport"
+      ],
+      "values": null,
+      "puppet_error": "Error: Cannot convert '\"08140\"' to an integer for parameter: masterport",
+      "puppet_continues": false,
+      "exit_status": 0,
+      "stderr": "Error: Cannot convert '\"08140\"' to an integer for parameter: masterport\n"
+    },
+    {
+      "name": "m15_main_confdir",
+      "conf_b64": "W21haW5dCmNvbmZkaXIgPSAveAo=",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+      },
+      "query": [
+        "confdir",
+        "ssldir"
+      ],
+      "values": {
+        "confdir": "/tmp/pc/m15_main_confdir/etc",
+        "ssldir": "/tmp/pc/m15_main_confdir/etc/ssl"
+      },
+      "puppet_error": null,
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": ""
+    },
+    {
+      "name": "m16_agent_certname_case",
+      "conf_b64": "W2FnZW50XQpjZXJ0bmFtZSA9IFZveC5FeGFtcGxlCg==",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+      },
+      "query": [
+        "certname"
+      ],
+      "values": {
+        "certname": "Vox.Example"
+      },
+      "puppet_error": null,
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": ""
+    },
+    {
+      "name": "m16_user_only_certname",
+      "conf_b64": "W3VzZXJdCmNlcnRuYW1lID0gdXNlcmhvc3QK",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+      },
+      "query": [
+        "certname"
+      ],
+      "values": {
+        "certname": "node.example.test"
+      },
+      "puppet_error": null,
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": ""
+    },
+    {
+      "name": "m17_duplicate_agent_headers",
+      "conf_b64": "W2FnZW50XQpzZXJ2ZXI9b25lClthZ2VudF0Kc2VydmVyPXR3bwo=",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+      },
+      "query": [
+        "server"
+      ],
+      "values": {
+        "server": "one"
+      },
+      "puppet_error": null,
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": ""
+    },
+    {
+      "name": "d111_defaults",
+      "conf_b64": "",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+      },
+      "query": [
+        "server_list",
+        "ca_server",
+        "ca_port",
+        "report_server",
+        "report_port",
+        "report"
+      ],
+      "values": {
+        "ca_port": "8140",
+        "ca_server": "puppet",
+        "report": "true",
+        "report_port": "8140",
+        "report_server": "puppet",
+        "server_list": ""
+      },
+      "puppet_error": null,
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": ""
+    },
+    {
+      "name": "d111_server_list_ports",
+      "conf_b64": "W2FnZW50XQpzZXJ2ZXJfbGlzdCA9IGEgLCBiOjgxNDEK",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+      },
+      "query": [
+        "server_list"
+      ],
+      "values": {
+        "server_list": "a , b:8141"
+      },
+      "puppet_error": null,
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": ""
+    },
+    {
+      "name": "d111_ca_server_interp",
+      "conf_b64": "W2FnZW50XQpzZXJ2ZXIgPSBzCmNhX3NlcnZlciA9ICRzZXJ2ZXIK",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+      },
+      "query": [
+        "server",
+        "ca_server"
+      ],
+      "values": {
+        "ca_server": "s",
+        "server": "s"
+      },
+      "puppet_error": null,
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": ""
+    },
+    {
+      "name": "d111_report_no",
+      "conf_b64": "W2FnZW50XQpyZXBvcnQgPSBubwo=",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+      },
+      "query": [
+        "report"
+      ],
+      "values": null,
+      "puppet_error": "Error: Invalid value '\"no\"' for boolean parameter: report",
+      "puppet_continues": false,
+      "exit_status": 1,
+      "stderr": "Error: Invalid value '\"no\"' for boolean parameter: report\nError: Try 'puppet help config print' for usage\n"
+    },
+    {
+      "name": "d111_server_list_two_colons",
+      "conf_b64": "W2FnZW50XQpzZXJ2ZXJfbGlzdCA9IGE6YjpjCg==",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+      },
+      "query": [
+        "server_list"
+      ],
+      "values": {
+        "server_list": "a:b:c"
+      },
+      "puppet_error": null,
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": ""
+    },
+    {
+      "name": "d111_server_list_port_abc",
+      "conf_b64": "W2FnZW50XQpzZXJ2ZXJfbGlzdCA9IG5vaG9zdC5pbnZhbGlkOmFiYwo=",
+      "conf_present": true,
+      "run_mode": "agent",
+      "uid": "root",
+      "flags": {
+      },
+      "query": [
+        "server_list"
+      ],
+      "values": {
+        "server_list": "nohost.invalid:abc"
+      },
+      "puppet_error": null,
+      "puppet_continues": true,
+      "exit_status": 0,
+      "stderr": ""
+    }
+  ]
+}

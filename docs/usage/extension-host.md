@@ -20,8 +20,8 @@ types never starts Ruby.
 | Flag | Default | Meaning |
 |---|---|---|
 | `--ruby <path>` | `/opt/puppetlabs/puppet/bin/ruby` | Interpreter for the host. Must be an absolute path and able to load the `puppet` gem. It is never looked up on `PATH` |
-| `--libdir <dir>` | `/opt/puppetlabs/puppet/cache/lib` | The pluginsync directory the host loads types from. voxagent does not read `puppet.conf` |
-| `--vardir <dir>` | `/opt/puppetlabs/puppet/cache` | Puppet's vardir, shared with the host. `backup => 'puppet'` keeps the old content in `<dir>/clientbucket`, as Puppet's `clientbucketdir` does, and Tier 3 types keep their own state there (below). The default is root's openvox cache, so a run as another user that backs up to `puppet` (every `File` concat generates does), or that applies Tier 3 types, needs `--vardir` set to a directory it can write |
+| `--libdir <dir>` | `/opt/puppetlabs/puppet/cache/lib` | The pluginsync directory the host loads types from. `puppet.conf`'s `libdir` sets it unless the flag is given ([`puppet.conf`](puppet-conf.md)) |
+| `--vardir <dir>` | `/opt/puppetlabs/puppet/cache` | Puppet's vardir, shared with the host. `backup => 'puppet'` keeps the old content in `<dir>/clientbucket`, as Puppet's `clientbucketdir` does, and Tier 3 types keep their own state there (below). The default is root's openvox cache; a non-root run defaults to `~/.puppetlabs/opt/puppet/cache` instead, so it needs no `--vardir` ([`puppet.conf`](puppet-conf.md)) |
 | `--no-ruby` | off | Refuse any catalog that needs the host, naming the types. No interpreter is started |
 | `--extension-timeout <d>` | `5m` | Limit for each host request other than evaluating a resource |
 | `--extension-evaluate-timeout <d>` | `1h` | Limit for each resource's evaluation, which includes the provider's prefetch |

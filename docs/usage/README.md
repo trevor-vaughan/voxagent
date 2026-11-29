@@ -9,4 +9,5 @@ For operators: anyone who runs voxagent or voxdiff repeatedly or from a script. 
 - [File backups and validation](backups.md)
 - [Ruby extension host](extension-host.md): applying types voxagent does not implement natively.
 - [Running against an OpenVox server](openvox-server.md): `voxagent agent`.
+- [`puppet.conf`](puppet-conf.md): which settings `agent` and `apply` read from it, and where it differs from Puppet.
 - [voxdiff](voxdiff.md): compare two catalog compiles or two implementations, and scan for non-deterministic constructs.

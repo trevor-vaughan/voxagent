@@ -9,25 +9,28 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
 	"github.com/voxagent/voxagent/internal/agent"
 	"github.com/voxagent/voxagent/internal/catalog"
 	"github.com/voxagent/voxagent/internal/extension"
+	"github.com/voxagent/voxagent/internal/lib/puppetconf"
 	"github.com/voxagent/voxagent/internal/lib/redact"
 	"github.com/voxagent/voxagent/internal/node"
 	"github.com/voxagent/voxagent/internal/report"
 	"github.com/voxagent/voxagent/internal/runlog"
 )
 
-const agentUsage = "usage: voxagent agent [--server <host>] [--serverport <port>] [--certname <name>] [--environment <env>] [--ssldir <dir>] [--waitforcert <d>] [--ca-fingerprint <sha256>] [--http-timeout <d>] [--facter <path>] [--pluginfactdest <dir>] [--detailed-exitcodes] [--verbose] [--debug] [--noop] [--report-dir <dir>] [--ruby <path>] [--libdir <dir>] [--vardir <dir>] [--no-ruby] [--extension-timeout <d>] [--extension-evaluate-timeout <d>]"
+const agentUsage = "usage: voxagent agent [--confdir <dir>] [--config <file>] [--server <host>] [--serverport <port>] [--certname <name>] [--environment <env>] [--ssldir <dir>] [--waitforcert <d>] [--ca-fingerprint <sha256>] [--http-timeout <d>] [--facter <path>] [--pluginfactdest <dir>] [--detailed-exitcodes] [--verbose] [--debug] [--noop] [--report-dir <dir>] [--ruby <path>] [--libdir <dir>] [--vardir <dir>] [--no-ruby] [--extension-timeout <d>] [--extension-evaluate-timeout <d>]"
 
 // agentCommand is one `puppet agent --onetime --no-daemonize` run against an
 // OpenVox server.
-// Defaults are Puppet's compiled-in settings; puppet.conf is not read.
 func agentCommand(args []string) int {
 	fs := flag.NewFlagSet("agent", flag.ContinueOnError)
+	confdir := fs.String("confdir", "", confdirHelp)
+	config := fs.String("config", "", configHelp)
 	server := fs.String("server", "puppet", "Puppet server host name; the server certificate must name it")
 	port := fs.Int("serverport", 8140, "Puppet server port")
 	certname := fs.String("certname", "", "this node's certificate name (default: the FQDN, lower case, as Puppet's)")
@@ -63,6 +66,18 @@ func agentCommand(args []string) int {
 		fmt.Fprintln(os.Stderr, agentUsage)
 		return finish(report.Status{CouldNotRun: true}, *detailed)
 	}
+	level := logLevel(*verbose, *debug)
+	console := &puppetConsole{level: level, stdout: os.Stdout, stderr: os.Stderr}
+	logger := runlog.New(level, console.record, console.print)
+	// Read before applyPuppetConf: its fs.Set calls make the server and port
+	// from puppet.conf look visited (D-110).
+	serverGiven := false
+	fs.Visit(func(fl *flag.Flag) { serverGiven = serverGiven || fl.Name == "server" || fl.Name == "serverport" })
+	conf, err := applyPuppetConf(fs, "agent", *confdir, *config, agentSettings, func(m string) { logger.Log("debug", "voxagent", m) })
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "voxagent: puppet.conf: %v\n", err)
+		return finish(report.Status{CouldNotRun: true}, *detailed)
+	}
 	for _, d := range []struct {
 		name  string
 		value time.Duration
@@ -85,25 +100,78 @@ func agentCommand(args []string) int {
 		*certname = name
 	}
 
+	var serverList []agent.Endpoint
+	serverListValue := conf["server_list"]
+	if serverListValue.Value != "" {
+		if serverGiven {
+			fmt.Fprintf(os.Stderr, "voxagent: puppet.conf: ignoring server_list ([%s], line %d); --server or --serverport was given\n",
+				serverListValue.Origin.Section, serverListValue.Origin.Line)
+		} else {
+			// puppetconf.Resolve already validated server_list, so this check is defensive.
+			entries, err := puppetconf.ParseServerList(serverListValue.Value)
+			if err != nil {
+				fmt.Fprintln(os.Stderr, "voxagent: puppet.conf: server_list is invalid")
+				return finish(report.Status{CouldNotRun: true}, *detailed)
+			}
+			for _, e := range entries {
+				serverList = append(serverList, agent.Endpoint{Host: e.Host, Port: e.Port})
+			}
+		}
+	}
+	// Spec §3: a ca_server or report_server set in puppet.conf pins its
+	// endpoint. Otherwise the endpoint follows the selected server (the zero
+	// Endpoint) when a list is active, else it is the server with the setting's port.
+	caEndpoint, err := routedEndpoint(conf, "ca_server", "ca_port", *server, serverList != nil)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "voxagent: %v\n", err)
+		return finish(report.Status{CouldNotRun: true}, *detailed)
+	}
+	reportEndpoint, err := routedEndpoint(conf, "report_server", "report_port", *server, serverList != nil)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "voxagent: %v\n", err)
+		return finish(report.Status{CouldNotRun: true}, *detailed)
+	}
+
 	txUUID := report.NewUUID()
-	level := logLevel(*verbose, *debug)
-	console := &puppetConsole{level: level, stdout: os.Stdout, stderr: os.Stderr}
 	st := runAgent(console, agent.RunConfig{
 		SSL: agent.SSLConfig{
-			Server: *server, Port: *port, SSLDir: *ssldir, Certname: *certname,
+			Server: *server, Port: *port, CA: caEndpoint, SSLDir: *ssldir, Certname: *certname,
 			WaitForCert: time.Duration(waitForCert), CAFingerprint: *caFingerprint, Timeout: *httpTimeout,
 			Log: &linePrefixer{w: os.Stderr},
 		},
 		Environment: *environment, LibDir: *libdir, PluginFactDest: *pluginfactdest, VarDir: *vardir,
 		Facter: *facter, Noop: *noop, TransactionUUID: txUUID,
+		ServerList: serverList, ServerListValue: serverListValue.Value, Report: reportEndpoint,
 	}, applyOptions{
-		command: "agent", level: level, logger: runlog.New(level, console.record, console.print),
+		command: "agent", level: level, logger: logger,
 		noop: *noop, noRuby: *noRuby,
 		reportDir: *reportDir, ruby: *ruby, libdir: *libdir, vardir: *vardir,
 		timeouts: extension.Timeouts{Evaluate: *extEvalTimeout, Other: *extTimeout},
 		certname: *certname, transactionUUID: txUUID,
+		noReport: conf["report"].Value == "false",
 	})
 	return finish(st, *detailed)
+}
+
+// routedEndpoint is where the CA or report requests go (spec §3): the
+// setting's server and port when serverKey is set in puppet.conf, the zero
+// Endpoint (the selected server) when a server_list is active, else server
+// with the setting's port. Origin, not value, decides "set": ca_server = $server
+// still pins the CA.
+func routedEndpoint(conf map[string]puppetconf.Value, serverKey, portKey, server string, listActive bool) (agent.Endpoint, error) {
+	set := conf[serverKey].Origin.Source == "puppet.conf"
+	if listActive && !set {
+		return agent.Endpoint{}, nil
+	}
+	// puppetconf.Resolve already validated the port (and stored it normalized), so this check is defensive.
+	port, err := strconv.Atoi(conf[portKey].Value)
+	if err != nil || port < 1 || port > 65535 {
+		return agent.Endpoint{}, fmt.Errorf("%s is not a TCP port", portKey)
+	}
+	if set {
+		server = conf[serverKey].Value
+	}
+	return agent.Endpoint{Host: server, Port: port}, nil
 }
 
 // processStart stands for Puppet's :start_time (application/agent.rb:43), set
@@ -159,6 +227,7 @@ func runAgent(console *puppetConsole, rc agent.RunConfig, o applyOptions) report
 		return report.Status{CouldNotRun: true}
 	}
 	o.sources = p.Sources
+	o.serverUsed = p.ServerUsed
 	o.console = console
 	o.runLogs = console.entries
 	o.start, o.phases = processStart, p.Phases
@@ -166,11 +235,14 @@ func runAgent(console *puppetConsole, rc agent.RunConfig, o applyOptions) report
 	if rep == nil {
 		return st
 	}
+	if o.noReport {
+		return st
+	}
 	// The encoding writeReport uses, so the server stores what --report-dir
 	// would hold.
 	body, err := json.MarshalIndent(rep, "", "  ")
 	if err == nil {
-		err = p.Client.Report(context.WithoutCancel(ctx), rep.Host, rep.Environment, body)
+		err = p.ReportClient.Report(context.WithoutCancel(ctx), rep.Host, rep.Environment, body)
 	}
 	if err != nil {
 		// Puppet logs this and keeps the run's status (configurer.rb
