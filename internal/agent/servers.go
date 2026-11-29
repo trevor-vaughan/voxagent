@@ -58,7 +58,7 @@ func SelectServer(ctx context.Context, list []Endpoint, defaultPort int, sslDir 
 		if i < len(list)-1 {
 			suffix = "; trying the next server"
 		}
-		fmt.Fprintf(log, "server_list: %s:%d is unavailable: %v%s\n", e.Host, e.Port, err, suffix)
+		_, _ = fmt.Fprintf(log, "server_list: %s:%d is unavailable: %v%s\n", e.Host, e.Port, err, suffix)
 	}
 	return Endpoint{}, errNoServer
 }

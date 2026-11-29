@@ -212,7 +212,8 @@ func checkMetadata(params, whole string) error {
 	for _, item := range items {
 		m := metaItem.FindStringSubmatch(item)
 		if m == nil {
-			return fmt.Errorf("Could not parse '%s'", whole) // CF:140
+			//nolint:staticcheck // Kept from Ruby (CF:140): the message is capitalised.
+			return fmt.Errorf("Could not parse '%s'", whole)
 		}
 		switch m[1] {
 		case "owner", "group":
@@ -221,7 +222,8 @@ func checkMetadata(params, whole string) error {
 				return fmt.Errorf("File modes must be numbers") // CF:136-138
 			}
 		default:
-			return fmt.Errorf("Invalid file option '%s'", m[1]) // CF:132-134
+			//nolint:staticcheck // Kept from Ruby (CF:132-134): the message is capitalised.
+			return fmt.Errorf("Invalid file option '%s'", m[1])
 		}
 	}
 	return nil

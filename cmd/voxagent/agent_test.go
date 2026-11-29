@@ -142,7 +142,7 @@ func deadPort(t *testing.T) int {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer l.Close()
+	defer func() { _ = l.Close() }()
 	return l.Addr().(*net.TCPAddr).Port
 }
 
@@ -212,7 +212,7 @@ func (f *fakeServer) serve(w http.ResponseWriter, r *http.Request) {
 	sum := sha256.Sum256([]byte(content))
 	switch p := r.URL.Path; {
 	case p == "/status/v1/simple/server":
-		w.Write([]byte("running"))
+		_, _ = w.Write([]byte("running"))
 	case p == "/puppet-ca/v1/certificate/ca":
 		w.Write(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: f.ca.Raw}))
 	case p == "/puppet-ca/v1/certificate_revocation_list/ca":

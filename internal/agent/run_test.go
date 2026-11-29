@@ -38,7 +38,7 @@ func (s *runServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.mu.Unlock()
 	switch {
 	case strings.HasPrefix(r.URL.Path, "/status/v1/simple/"):
-		w.Write([]byte("running"))
+		_, _ = w.Write([]byte("running"))
 	case r.URL.Path == "/puppet/v3/node/"+testCertname:
 		if s.hang {
 			<-r.Context().Done()
@@ -474,7 +474,7 @@ func TestPrepareSelectsFromServerList(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Prepare: %v\nlog:\n%s", err, f.log)
 	}
-	defer p.Close()
+	defer func() { _ = p.Close() }()
 	port := strconv.Itoa(f.ca.port)
 	if p.ServerUsed != "127.0.0.1:"+port {
 		t.Errorf("ServerUsed = %q, want 127.0.0.1:%s", p.ServerUsed, port)
@@ -513,7 +513,7 @@ func TestPrepareServerListAllDownSendsNothing(t *testing.T) {
 	}
 	p, err := Prepare(context.Background(), f.cfg)
 	if err == nil {
-		p.Close()
+		_ = p.Close()
 		t.Fatal("want an error when no server_list entry answers")
 	}
 	if want := "could not select a functional puppet server from server_list: 'a,b'"; err.Error() != want {
@@ -548,7 +548,7 @@ func TestPrepareServerListUntrustedCAIsReportedAsIs(t *testing.T) {
 	}
 	p, err := Prepare(context.Background(), f.cfg)
 	if err == nil {
-		p.Close()
+		_ = p.Close()
 		t.Fatal("want an error")
 	}
 	if !strings.Contains(err.Error(), ca) || strings.Contains(err.Error(), "could not select") {
@@ -585,7 +585,7 @@ func TestPrepareReportEndpoint(t *testing.T) {
 				// The fixture's server has no report endpoint, so the PUT may fail;
 				// only where it lands matters.
 				_ = p.ReportClient.Report(context.Background(), testCertname, "production", []byte("{}"))
-				p.Close()
+				_ = p.Close()
 				want := "PUT /puppet/v3/report/" + testCertname
 				mu.Lock()
 				if explicit != slices.Contains(other, want) {
@@ -612,7 +612,7 @@ func TestSourcesHostIsSelectedServer(t *testing.T) {
 		f.srv.catalog = bytes.ReplaceAll(f.srv.catalog, []byte("puppet:///"), []byte("puppet://"+tc.host+"/"))
 		p, err := Prepare(context.Background(), f.cfg)
 		if err == nil {
-			p.Close()
+			_ = p.Close()
 		}
 		if (err != nil) != tc.wantErr {
 			t.Errorf("host %q: err = %v, want error %v", tc.host, err, tc.wantErr)

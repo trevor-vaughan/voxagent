@@ -186,7 +186,7 @@ func Probe(ctx context.Context, server string, port int, caPEM []byte, opts ...O
 		if resp.StatusCode < 200 || resp.StatusCode > 299 {
 			statusErr = newHTTPError(resp)
 		}
-		resp.Body.Close()
+		_ = resp.Body.Close() // status probe: the body is not needed and a close error changes nothing
 		if statusErr == nil || resp.StatusCode != http.StatusNotFound {
 			return statusErr
 		}

@@ -23,7 +23,7 @@ func statusServer(t *testing.T, h http.HandlerFunc) *fakeCA {
 	return f
 }
 
-func statusOK(w http.ResponseWriter, r *http.Request) { w.Write([]byte("running")) }
+func statusOK(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte("running")) }
 
 // deadPort is a port nothing listens on.
 func deadPort(t *testing.T) int {
@@ -32,7 +32,7 @@ func deadPort(t *testing.T) int {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer l.Close()
+	defer func() { _ = l.Close() }()
 	return l.Addr().(*net.TCPAddr).Port
 }
 
@@ -89,7 +89,7 @@ func TestSelectSkips500(t *testing.T) {
 func TestSelectMasterFallback(t *testing.T) {
 	old := statusServer(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/status/v1/simple/master" {
-			w.Write([]byte("running"))
+			_, _ = w.Write([]byte("running"))
 			return
 		}
 		http.NotFound(w, r)
@@ -212,14 +212,14 @@ func TestSelectTimesOutHungEntry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { hung.Close() })
+	t.Cleanup(func() { _ = hung.Close() })
 	go func() {
 		for {
 			c, err := hung.Accept()
 			if err != nil {
 				return
 			}
-			t.Cleanup(func() { c.Close() }) // accepted, never answered
+			t.Cleanup(func() { _ = c.Close() }) // accepted, never answered
 		}
 	}()
 	hungPort := hung.Addr().(*net.TCPAddr).Port

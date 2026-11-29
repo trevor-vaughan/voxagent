@@ -411,7 +411,7 @@ func TestBootstrapUsesCAEndpoint(t *testing.T) {
 		nodeReqs = append(nodeReqs, r.Method+" "+r.URL.Path)
 		mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{"environment":"production"}`))
+		_, _ = w.Write([]byte(`{"environment":"production"}`))
 	}))
 	cfg := ca.config(filepath.Join(t.TempDir(), "ssl"))
 	cfg.CA = Endpoint{Host: "127.0.0.1", Port: ca.port}

@@ -34,7 +34,7 @@ func Load(path string) (*File, error) {
 	if err != nil {
 		return nil, fail("%s", reasonOf(err))
 	}
-	defer fh.Close()
+	defer func() { _ = fh.Close() }() // read-only: a close error loses nothing
 
 	info, err := fh.Stat()
 	if err != nil {
